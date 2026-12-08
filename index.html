@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portfolio — 시작점에서 끝점까지</title>
+  <title>Yebin | Portfolio</title>
   <style>
     /* 1. 기본 바탕 및 파스텔·발레코어 컬러 변수 */
     :root {
@@ -35,7 +35,35 @@
 
     /* 2. 상단 타이틀 (Portfolio) */
     header {
-      padding: 24px 20px;
+      justify-items: center;
+    }
+
+    .site-nav {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      padding: 4px;
+      background-color: var(--bg-cream);
+      border: 1px solid var(--pink-line);
+      border-radius: 999px;
+    }
+
+    .site-nav a {
+      display: block;
+      padding: 8px 12px;
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      border-radius: 999px;
+    }
+
+    .site-nav a:hover,
+    .site-nav a:focus-visible {
+      background-color: var(--pink-soft);
     }
 
     .badge {
@@ -49,6 +77,7 @@
       letter-spacing: 0.08em;
     }
 
+    header,
     #intro,
     #project,
     #footer {
@@ -149,6 +178,12 @@
 </head>
 <body>
   <div class="wrap">
+    <nav class="site-nav" aria-label="페이지 메뉴">
+      <a href="#intro">Intro</a>
+      <a href="#project">Project</a>
+      <a href="#footer">Footer</a>
+    </nav>
+
     <!-- 1단: Portfolio 타이틀 -->
     <header>
       <span class="badge">PORTFOLIO</span>
