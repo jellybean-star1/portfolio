@@ -9,8 +9,8 @@
     :root {
       --bg-cream: #fff9fb;
       --pink-soft: #ffe4ee;
-      --pink-line: #f3b5cc;
-      --pink-point: #e87ea6;
+      --pink-line: #a65375;
+      --pink-point: #943653;
       --lavender-soft: #f4eeff;
       --text-main: #3c3238;
       --text-sub: #7a6b73;
@@ -51,8 +51,20 @@
       border-radius: 999px;
     }
 
+    a:focus-visible {
+      outline: 3px solid var(--pink-point);
+      outline-offset: 2px;
+    }
+
+    .site-nav a,
+    .end-node a {
+      display: inline-grid;
+      place-items: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+
     .site-nav a {
-      display: block;
       padding: 8px 12px;
       color: var(--text-main);
       font-size: 14px;
@@ -159,13 +171,10 @@
     .end-node a {
       color: var(--pink-point);
       font-weight: 600;
-      text-decoration: none;
-      margin: 0 8px;
-      font-size: 14px;
-    }
-
-    .end-node a:hover {
       text-decoration: underline;
+      padding: 8px;
+      margin: 0 4px;
+      font-size: 14px;
     }
 
     /* 600px 이하에서는 프로젝트 카드를 세로로 정렬 */
