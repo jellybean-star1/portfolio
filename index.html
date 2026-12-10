@@ -2,15 +2,15 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Yebin | Portfolio</title>
   <style>
     /* 1. 기본 바탕 및 파스텔·발레코어 컬러 변수 */
     :root {
       --bg-cream: #fff9fb;
       --pink-soft: #ffe4ee;
-      --pink-line: #a65375;
-      --pink-point: #943653;
+      --pink-line: #f3b5cc;
+      --pink-point: #e87ea6;
       --lavender-soft: #f4eeff;
       --text-main: #3c3238;
       --text-sub: #7a6b73;
@@ -51,21 +51,8 @@
       border-radius: 999px;
     }
 
-    a:focus-visible {
-      outline: 3px solid var(--pink-point);
-      outline-offset: 2px;
-      scroll-margin-top: 72px;
-    }
-
-    .site-nav a,
-    .end-node a {
-      display: inline-grid;
-      place-items: center;
-      min-width: 44px;
-      min-height: 44px;
-    }
-
     .site-nav a {
+      display: block;
       padding: 8px 12px;
       color: var(--text-main);
       font-size: 14px;
@@ -172,14 +159,17 @@
     .end-node a {
       color: var(--pink-point);
       font-weight: 600;
-      text-decoration: underline;
-      padding: 8px;
-      margin: 0 4px;
+      text-decoration: none;
+      margin: 0 8px;
       font-size: 14px;
     }
 
-    /* 600px 이하에서는 프로젝트 카드를 세로로 정렬 */
-    @media (max-width: 600px) {
+    .end-node a:hover {
+      text-decoration: underline;
+    }
+
+    /* 모바일 화면에서는 프로젝트 카드를 세로로 정렬 */
+    @media (max-width: 640px) {
       .project-grid {
         grid-template-columns: 1fr;
       }
