@@ -4,6 +4,7 @@
   --pink-soft: #ffe4ee;
   --pink-line: #f3b5cc;
   --pink-point: #e87ea6;
+  --pink-focus: #b8326a; /* 키보드 포커스용 딥 로즈 */
   --lavender-soft: #f4eeff;
   --text-main: #3c3238;
   --text-sub: #7a6b73;
@@ -169,7 +170,7 @@ body {
 /* 2. 키보드 탐색 시 포커스 표시 (읽기와 조작 점검용) */
 a:focus-visible,
 button:focus-visible {
-  outline: 3px solid #2563eb;
+  outline: 3px solid var(--pink-focus);
   outline-offset: 4px;
   scroll-margin-top: 72px;
 }
