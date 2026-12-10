@@ -168,11 +168,20 @@
       text-decoration: underline;
     }
 
-    /* 모바일 화면에서는 프로젝트 카드를 세로로 정렬 */
-    @media (max-width: 640px) {
+    /* 1. 600px 이하 좁은 폭 배치 전환 규칙 */
+    @media (max-width: 600px) {
       .project-grid {
         grid-template-columns: 1fr;
+        gap: 16px;
       }
+    }
+
+    /* 2. 키보드 탐색 시 포커스 표시 (읽기와 조작 점검용) */
+    a:focus-visible,
+    button:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 4px;
+      scroll-margin-top: 72px;
     }
   </style>
 </head>
