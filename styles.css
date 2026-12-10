@@ -137,6 +137,44 @@ body {
   color: var(--text-sub);
 }
 
+.project-detail {
+  width: min(100%, 720px);
+  margin-inline: auto;
+  gap: 12px;
+}
+
+.project-detail-nav {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.project-detail-nav h2 {
+  font-size: 16px;
+}
+
+.project-detail-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  list-style: none;
+}
+
+.project-detail-nav a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background-color: var(--pink-soft);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* 6. 끝점 노드 (Footer — 타인에게 닿는 연결) */
 .end-node {
   background: linear-gradient(135deg, var(--pink-soft), var(--lavender-soft));
