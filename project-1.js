@@ -1,24 +1,24 @@
 const characters = {
   dojji: {
-    name: '도찌',
+    name: '캐릭터1',
     description: '[임의 설명]',
     avatar: null,
     portrait: null,
-    portraitAlt: '둥근 귀와 볼의 흉터가 있는 회색 캐릭터 도찌',
+    portraitAlt: '둥근 귀와 볼의 흉터가 있는 회색 캐릭터',
   },
   dopnyang: {
-    name: '돕냥',
+    name: '캐릭터2',
     description: '[임의 설명]',
     avatar: null,
     portrait: null,
-    portraitAlt: '체크 나비넥타이를 매고 가방을 멘 고양이 돕냥',
+    portraitAlt: '체크 나비넥타이를 매고 가방을 멘 고양이',
   },
   tamnyang: {
-    name: '탐냥',
+    name: '캐릭터3',
     description: '[임의 설명]',
     avatar: null,
     portrait: null,
-    portraitAlt: '체크 모자와 한쪽 안경을 쓰고 수첩을 든 고양이 탐냥',
+    portraitAlt: '체크 모자와 한쪽 안경을 쓰고 수첩을 든 고양이',
   },
 };
 
