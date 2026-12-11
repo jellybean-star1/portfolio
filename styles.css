@@ -274,8 +274,17 @@ body {
   object-fit: contain;
 }
 
-.character-project .project-detail-nav {
-  margin-top: 28px;
+.character-project-nav,
+.character-project-nav-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.character-project-nav {
+  justify-content: space-between;
+  margin: 0 0 20px;
 }
 
 /* 6. 끝점 노드 (Footer — 타인에게 닿는 연결) */
