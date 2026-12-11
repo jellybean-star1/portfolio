@@ -143,50 +143,61 @@ body {
   gap: 12px;
 }
 
-.project-detail-nav {
+.project-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px clamp(12px, 3vw, 40px);
+  background-color: var(--bg-cream);
+  border-bottom: 1px solid var(--pink-line);
+}
+
+.project-page-nav {
   display: grid;
-  justify-items: center;
-  gap: 12px;
-  margin-top: 16px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
 }
 
-.project-detail-nav h2 {
-  font-size: 16px;
+.project-page-nav > a:first-child {
+  justify-self: start;
 }
 
-.project-detail-nav ul {
+.project-page-nav > a:last-child {
+  justify-self: end;
+}
+
+.project-page-nav ul {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   list-style: none;
 }
 
-.project-detail-nav a {
+.project-page-nav a {
   display: inline-grid;
   place-items: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 8px 16px;
+  max-width: 100%;
+  padding: 8px clamp(4px, 2vw, 16px);
   border-radius: 999px;
-  background-color: var(--pink-soft);
   color: var(--text-main);
   font-size: 14px;
   font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .project-page-nav a:hover {
+    background-color: var(--pink-soft);
+  }
 }
 
 .character-project {
   --character-gutter: clamp(20px, 5vw, 56px);
   padding-bottom: var(--character-gutter);
-}
-
-.character-project-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 12px max(var(--character-gutter), calc((100% - 1088px) / 2));
-  background-color: var(--bg-cream);
-  border-bottom: 1px solid var(--pink-line);
 }
 
 .character-project-hero {
@@ -315,30 +326,6 @@ body {
   object-fit: contain;
 }
 
-.character-project-nav {
-  margin: 0;
-}
-
-.character-project-nav ul {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: stretch;
-  width: min(100%, 720px);
-}
-
-.character-project-nav a {
-  width: 100%;
-  height: 100%;
-  background-color: transparent;
-  text-align: center;
-}
-
-@media (hover: hover) {
-  .character-project-nav a:hover {
-    background-color: var(--pink-soft);
-  }
-}
-
 /* 6. 끝점 노드 (Footer — 타인에게 닿는 연결) */
 .end-node {
   background: linear-gradient(135deg, var(--pink-soft), var(--lavender-soft));
@@ -370,10 +357,6 @@ body {
 
   .character-browser {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .character-project-nav ul {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
