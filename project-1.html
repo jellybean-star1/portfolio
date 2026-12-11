@@ -5,11 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>프로젝트 1 | Yebin</title>
   <link rel="stylesheet" href="./styles.css">
+  <script src="./project-1.js" defer></script>
 </head>
 <body>
-  <main class="wrap screen-section project-detail">
+  <main class="character-project">
     <h1>프로젝트 1</h1>
-    <p>임시텍스트</p>
+
+    <section class="character-browser" aria-label="캐릭터 소개">
+      <div class="character-info">
+        <div aria-live="polite" aria-atomic="true">
+          <h2 id="character-name">도찌</h2>
+          <p id="character-description">[임의 설명]</p>
+        </div>
+
+        <div class="character-picker" role="group" aria-label="캐릭터 선택">
+          <button type="button" data-character="dojji" aria-pressed="true">
+            <span class="character-avatar" aria-hidden="true">도</span>
+            <span>도찌</span>
+          </button>
+          <button type="button" data-character="dopnyang" aria-pressed="false">
+            <span class="character-avatar" aria-hidden="true">돕</span>
+            <span>돕냥</span>
+          </button>
+          <button type="button" data-character="tamnyang" aria-pressed="false">
+            <span class="character-avatar" aria-hidden="true">탐</span>
+            <span>탐냥</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="character-art">
+        <p id="character-image-status">도찌 이미지 준비 중</p>
+      </div>
+    </section>
 
     <nav class="project-detail-nav" aria-label="프로젝트 이동">
       <a href="./index.html#project">목록으로 돌아가기</a>
