@@ -313,17 +313,23 @@ body {
   object-fit: contain;
 }
 
-.character-project-nav,
-.character-project-nav-group {
+.character-project-nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  margin: 0;
 }
 
-.character-project-nav {
-  justify-content: space-between;
-  margin: 0;
+.character-project-nav a {
+  background-color: transparent;
+}
+
+@media (hover: hover) {
+  .character-project-nav a:hover {
+    background-color: var(--pink-soft);
+  }
 }
 
 /* 6. 끝점 노드 (Footer — 타인에게 닿는 연결) */
