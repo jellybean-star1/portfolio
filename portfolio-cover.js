@@ -20,7 +20,7 @@
   const title = 'PORTFOLIO';
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const revealDuration = 6600;
+  const centerBeamDuration = 970;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -44,6 +44,7 @@
   let inView = true;
   let points = [];
   let letters = [];
+  let centerBeamStart = 0;
 
   function buildGrid() {
     const spacing = Math.min(72, Math.max(36, width * 0.05));
@@ -99,17 +100,21 @@
           ? point
           : nearest
       );
+      const start = 150 + random(index + 240) * 1750;
+      const arrival = start + mix(1750, 2500, random(index + 360));
+      const traceEnd = arrival + mix(520, 840, random(index + 456));
+      const brightenStart = traceEnd + mix(180, 360, random(index + 615));
       return {
         ...glyph, anchor,
         origin: nearestEdge(anchor, index),
-        start: 150 + random(index + 240) * 1750,
-        approach: mix(1450, 2200, random(index + 360)),
-        drawing: mix(770, 1270, random(index + 456)),
-        retract: mix(1050, 1550, random(index + 780)),
+        start, arrival, traceEnd, brightenStart,
+        brightenEnd: brightenStart + mix(290, 470, random(index + 691)),
+        retractEnd: traceEnd + mix(1500, 2100, random(index + 780)),
         offsetX: 0,
         offsetY: 0,
       };
     });
+    centerBeamStart = Math.max(...letters.map(letter => letter.retractEnd));
   }
 
   function buildGlyph(letter, metrics, x, baseline, scale) {
@@ -129,8 +134,30 @@
     const ink = bitmap.getContext('2d');
     ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
     ink.font = font;
-    ink.fillStyle = color;
+    ink.fillStyle = '#fff';
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
+
+    const trace = document.createElement('canvas');
+    trace.width = bitmapWidth;
+    trace.height = bitmapHeight;
+    const hatch = trace.getContext('2d');
+    hatch.setTransform(density, 0, 0, density, 0, 0);
+    hatch.fillStyle = color;
+    hatch.strokeStyle = color;
+    hatch.globalAlpha = 0.12;
+    hatch.fillRect(0, 0, renderWidth, renderHeight);
+    hatch.globalAlpha = 0.23;
+    hatch.lineWidth = Math.max(0.65, glyphHeight * 0.018);
+    const stripeGap = Math.max(2, glyphHeight * 0.062);
+    hatch.beginPath();
+    for (let x = -renderHeight; x < renderWidth; x += stripeGap) {
+      hatch.moveTo(x, renderHeight);
+      hatch.lineTo(x + renderHeight, 0);
+    }
+    hatch.stroke();
+    hatch.globalAlpha = 1;
+    hatch.globalCompositeOperation = 'destination-in';
+    hatch.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
 
     const mask = document.createElement('canvas');
     mask.width = bitmapWidth;
@@ -154,7 +181,7 @@
     const penLift = glyphHeight * 0.1;
     const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
     return {
-      bitmap, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
+      bitmap, trace, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
       left: x, top: y, right: x + glyphWidth, bottom: y + glyphHeight,
     };
   }
@@ -172,7 +199,7 @@
 
   function drawCenter(x, y, time, revealTime) {
     const lock = ease(lockAmount);
-    const beam = ease(clamp(revealTime / 970));
+    const beam = ease(clamp((revealTime - centerBeamStart) / centerBeamDuration));
 
     context.save();
     context.translate(x, y);
@@ -201,17 +228,16 @@
   }
 
   function drawApproach(letter, time) {
-    if (time <= 0) return;
-    const head = ease(clamp(time / letter.approach));
-    const tail = ease(clamp((time - letter.approach - letter.drawing) / letter.retract));
-    if (tail === 1) return;
+    if (time <= letter.start || time >= letter.retractEnd) return;
+    const head = ease(clamp((time - letter.start) / (letter.arrival - letter.start)));
+    const tail = ease(clamp((time - letter.traceEnd) / (letter.retractEnd - letter.traceEnd)));
 
     const { origin, anchor } = letter;
     context.lineWidth = 1;
     context.globalAlpha = 0.76;
     line(mix(origin.x, anchor.x, tail), mix(origin.y, anchor.y, tail),
       mix(origin.x, anchor.x, head), mix(origin.y, anchor.y, head));
-    const hit = clamp((time - letter.approach) / 230);
+    const hit = clamp((time - letter.arrival) / 230);
     if (head === 1 && hit < 1) {
       context.globalAlpha = 1 - hit;
       square(anchor.x, anchor.y, mix(4, 2, hit));
@@ -219,9 +245,9 @@
   }
 
   function maskedGlyph(letter, progress) {
-    if (progress === 1) return letter.bitmap;
+    if (progress === 1) return letter.trace;
 
-    const { brush, mask, bitmap, renderWidth, renderHeight } = letter;
+    const { brush, mask, trace, renderWidth, renderHeight } = letter;
     brush.globalCompositeOperation = 'source-over';
     brush.clearRect(0, 0, renderWidth, renderHeight);
     let remaining = letter.travel * progress;
@@ -244,7 +270,7 @@
       remaining -= length + letter.penLift;
     }
     brush.globalCompositeOperation = 'source-in';
-    brush.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
+    brush.drawImage(trace, 0, 0, renderWidth, renderHeight);
     return mask;
   }
 
@@ -253,14 +279,14 @@
 
     const follow = motion.matches ? 1 : 1 - Math.exp(-delta / 110);
     for (const letter of letters) {
-      const activeTime = revealTime - letter.start;
-      if (!motion.matches) drawApproach(letter, activeTime);
-      const progress = clamp((activeTime - letter.approach) / letter.drawing);
+      if (!motion.matches) drawApproach(letter, revealTime);
+      const progress = clamp((revealTime - letter.arrival) / (letter.traceEnd - letter.arrival));
+      const brightness = ease(clamp((revealTime - letter.brightenStart) / (letter.brightenEnd - letter.brightenStart)));
       if (progress === 0) continue;
 
       let targetX = 0;
       let targetY = 0;
-      if (pointer && progress === 1 && !motion.matches) {
+      if (pointer && brightness === 1 && !motion.matches) {
         const gapX = Math.max(letter.left - pointer.x, 0, pointer.x - letter.right);
         const gapY = Math.max(letter.top - pointer.y, 0, pointer.y - letter.bottom);
         const strength = 8 * ease(clamp(1 - Math.hypot(gapX, gapY) / 110));
@@ -273,14 +299,16 @@
       letter.offsetX = mix(letter.offsetX, targetX, follow);
       letter.offsetY = mix(letter.offsetY, targetY, follow);
 
-      context.globalAlpha = 1;
-      context.drawImage(
-        maskedGlyph(letter, progress),
-        letter.left - letter.pad + letter.offsetX,
-        letter.top - letter.pad + letter.offsetY,
-        letter.renderWidth,
-        letter.renderHeight
-      );
+      const x = letter.left - letter.pad + letter.offsetX;
+      const y = letter.top - letter.pad + letter.offsetY;
+      if (brightness < 1) {
+        context.globalAlpha = 1 - brightness;
+        context.drawImage(maskedGlyph(letter, progress), x, y, letter.renderWidth, letter.renderHeight);
+      }
+      if (brightness > 0) {
+        context.globalAlpha = brightness;
+        context.drawImage(letter.bitmap, x, y, letter.renderWidth, letter.renderHeight);
+      }
     }
   }
 
@@ -292,7 +320,9 @@
       rotation = (rotation + delta / turnDuration * 2 * Math.PI) % (2 * Math.PI);
     }
     lockAmount = mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70));
-    const revealTime = revealStart === undefined ? 0 : reduced ? revealDuration : time - revealStart;
+    const revealTime = revealStart === undefined ? 0 : reduced
+      ? centerBeamStart + centerBeamDuration
+      : time - revealStart;
 
     context.clearRect(0, 0, width, height);
     context.fillStyle = color;
