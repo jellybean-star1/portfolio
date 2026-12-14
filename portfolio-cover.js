@@ -36,11 +36,11 @@
   const title = 'PORTFOLIO';
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const playbackTimeScale = 3;
+  const playbackTimeScale = 5.5;
   const prismDuration = 36;
   const stackDuration = 82;
   const stackHoldDuration = 110;
-  const slideDuration = 52;
+  const slideDuration = 156 / playbackTimeScale;
   const prismPink = '#ff8bcc';
   const prismYellow = '#f9f7dd';
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', prismPink, '#ffc3a5', prismYellow, '#75f5e3'];
