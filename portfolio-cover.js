@@ -38,6 +38,7 @@
   const background = '#161616';
   const sceneDuration = 380;
   const sequenceDuration = 1000;
+  const playbackDuration = 3000;
   const prismDuration = 66;
   const wipeDuration = 84;
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', '#ff8bcc', '#ffc3a5', '#f9f7dd', '#75f5e3'];
@@ -73,22 +74,29 @@
     }));
 
     const center = { x: width / 2, y: height / 2 };
-    const leftColumn = Math.floor((columns - 1) / 2);
-    const rightColumn = Math.ceil((columns - 1) / 2);
-    const topRow = Math.floor((rows - 1) / 2);
-    const bottomRow = Math.ceil((rows - 1) / 2);
-    const row = index => points.slice(index * columns, (index + 1) * columns);
-    const column = index => Array.from({ length: rows }, (_, rowIndex) => points[rowIndex * columns + index]);
-    const routes = [
-      [...row(topRow).slice(0, leftColumn + 1), center, ...row(bottomRow).slice(leftColumn + 1)],
-      [...row(bottomRow).slice(0, rightColumn), center, ...row(topRow).slice(rightColumn)].reverse(),
-      [...column(leftColumn).slice(0, topRow + 1), center, ...column(rightColumn).slice(topRow + 1)],
-      [...column(rightColumn).slice(0, bottomRow), center, ...column(leftColumn).slice(bottomRow)].reverse(),
-    ];
-    fibers = routes.map((route, index) => {
+    fibers = Array.from({ length: 4 }, (_, index) => {
+      const horizontal = index < 2;
+      const steps = horizontal ? columns : rows;
+      const lanes = horizontal ? rows : columns;
+      const half = Math.floor((steps - 1) / 2);
+      const exit = Math.ceil((steps - 1) / 2);
+      const startLane = Math.round((lanes - 1) * (index % 2 === 0 ? 0.25 : 0.68));
+      const endLane = Math.round((lanes - 1) * (index % 2 === 0 ? 0.78 : 0.37));
+      const track = lane => Array.from({ length: steps }, (_, step) =>
+        points[horizontal ? lane * columns + step : step * columns + lane]
+      );
+      const entryTrack = track(startLane).slice(0, half + 1);
+      const exitTrack = track(endLane).slice(exit);
+      const entryPoint = entryTrack.at(-1);
+      const exitPoint = exitTrack[0];
+      const entryBend = horizontal ? { x: entryPoint.x, y: center.y } : { x: center.x, y: entryPoint.y };
+      const exitBend = horizontal ? { x: exitPoint.x, y: center.y } : { x: center.x, y: exitPoint.y };
+      const route = [...entryTrack, entryBend, center, exitBend, ...exitTrack];
+      if (index % 2 !== 0) route.reverse();
       const nodes = route.filter((point, step) => step === 0 ||
         point.x !== route[step - 1].x || point.y !== route[step - 1].y);
-      return { nodes, phase: index * 4.7, stepDuration: 235 + index * 29, tint: index % 2 ? '#adaaff' : '#a2f1ff' };
+      const centerIndex = nodes.findIndex(point => point.x === center.x && point.y === center.y);
+      return { nodes, centerIndex, stepDuration: 235 + index * 29, tint: index % 2 ? '#adaaff' : '#a2f1ff' };
     });
     layoutScenes();
   }
@@ -298,9 +306,13 @@
   }
 
   function drawFibers(time) {
+    // A shared cycle spaces the center crossings apart even when routes differ in length.
+    const cycle = Math.max(6000, ...fibers.map(({ nodes, stepDuration }) => (nodes.length + 4) * stepDuration));
     context.save();
-    for (const { nodes, phase, stepDuration, tint } of fibers) {
-      const head = (time / stepDuration + phase) % (nodes.length + 7) - 1;
+    for (const [index, { nodes, centerIndex, stepDuration, tint }] of fibers.entries()) {
+      const phase = (index + 0.5) * cycle / fibers.length;
+      const start = phase - centerIndex * stepDuration;
+      const head = ((time - start + cycle) % cycle) / stepDuration;
       const tail = head - 2.6;
       context.shadowColor = tint;
       context.shadowBlur = 8;
@@ -356,7 +368,8 @@
     if (!width || !height) return;
     const reduced = motion.matches;
     const idle = revealStart === undefined;
-    const elapsed = idle ? 0 : reduced ? sequenceDuration : Math.min(time - revealStart, sequenceDuration);
+    const elapsed = idle ? 0 : reduced ? sequenceDuration
+      : clamp((time - revealStart) / playbackDuration) * sequenceDuration;
     const scene = scenes.find(({ end }) => elapsed < end) ?? scenes[2];
     const sceneTime = elapsed - scene.start;
 
