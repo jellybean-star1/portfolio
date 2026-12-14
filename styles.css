@@ -46,9 +46,15 @@ body {
 
 .portfolio-cover-title {
   font-family: "Alexandria", sans-serif;
-  font-size: min(12vw, 268px);
+  font-size: min(80px, 13vw);
   font-weight: 500;
-  letter-spacing: 0.12em;
+  line-height: 1.18;
+}
+
+.portfolio-cover-subtitle {
+  display: block;
+  margin-top: 12px;
+  font-size: min(46px, 7.5vw);
 }
 
 .portfolio-cover[data-animated] .portfolio-cover-title {

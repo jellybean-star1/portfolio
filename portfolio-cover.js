@@ -21,20 +21,21 @@
     I: [[[0, 0], [5, 0.72], [5, 10]]],
     N: [[[0.1, 10], [0.78, 9.15], [0.78, 0.75], [9.2, 9.25], [9.2, 0]]],
   };
-  const font = '500 268px Alexandria, sans-serif';
+  const fontFamily = 'Alexandria, sans-serif';
+  const font = `500 268px ${fontFamily}`;
   const referenceWidth = 1440;
   const referenceHeight = 900;
   const referenceLetters = [
-    { x: 260, baseline: 727, origin: [0, 848] },
-    { x: 466, baseline: 727, origin: [466, 0], axis: 'vertical' },
-    { x: 668, baseline: 365, origin: [0, 364], axis: 'horizontal' },
-    { x: 899, baseline: 365, origin: [899, 900], axis: 'vertical' },
-    { x: 1109, baseline: 365, origin: [1417, 0] },
-    { x: 250, baseline: 370, origin: [252, 900], axis: 'vertical' },
-    { x: 432, baseline: 370, origin: [808, 0] },
-    { x: 745, baseline: 745, origin: [0, 558], axis: 'horizontal' },
-    { x: 828, baseline: 745, origin: [828, 900], axis: 'vertical' },
-    { x: 1040, baseline: 745, origin: [1440, 293] },
+    { baseline: 727, origin: [0, 848] },
+    { baseline: 727, origin: [466, 0], axis: 'vertical' },
+    { baseline: 365, origin: [0, 364], axis: 'horizontal' },
+    { baseline: 365, origin: [899, 900], axis: 'vertical' },
+    { baseline: 365, origin: [1417, 0] },
+    { baseline: 370, origin: [252, 900], axis: 'vertical' },
+    { baseline: 370, origin: [808, 0] },
+    { baseline: 745, origin: [0, 558], axis: 'horizontal' },
+    { baseline: 745, origin: [828, 900], axis: 'vertical' },
+    { baseline: 745, origin: [1440, 293] },
   ];
   // The first pair in each word draws before its final three letters.
   const shotDuration = 1100;
@@ -42,6 +43,9 @@
   const incomingLineDuration = 265;
   const incomingStrokeDuration = 300;
   const title = 'START POINT';
+  const subtitle = 'The First Signal Within';
+  const titleSize = 80;
+  const subtitleSize = 46;
   const wordBreak = title.indexOf(' ');
   const characters = title.replace(' ', '');
   const color = '#f7f4ee';
@@ -132,8 +136,20 @@
     const horizontalScale = width / referenceWidth;
     const verticalScale = height / referenceHeight;
     const scale = Math.min(1, horizontalScale, verticalScale);
-    const incoming = referenceLetters.map(({ x, baseline, origin, axis }, index) => {
-      const glyph = buildGlyph(characters[index], metrics[index], x * horizontalScale, baseline * verticalScale, scale);
+    const letterGap = 36;
+    const groupGap = 76;
+    const positions = [metrics.slice(0, wordBreak), metrics.slice(wordBreak)].flatMap(word => {
+      const ink = word.reduce((sum, metric) => sum + inkWidth(metric), 0);
+      const wordWidth = (ink + (word.length - 2) * letterGap + groupGap) * scale;
+      let left = (width - wordWidth) / 2;
+      return word.map((metric, index) => {
+        const position = left;
+        left += (inkWidth(metric) + (index === 1 ? groupGap : letterGap)) * scale;
+        return position;
+      });
+    });
+    const incoming = referenceLetters.map(({ baseline, origin, axis }, index) => {
+      const glyph = buildGlyph(characters[index], metrics[index], positions[index], baseline * verticalScale, scale);
       const [first] = glyph.strokes[0].vertices;
       const anchor = { x: glyph.left - glyph.pad + first.x, y: glyph.top - glyph.pad + first.y };
       const start = lineStarts[index % lineStarts.length];
@@ -150,25 +166,19 @@
       };
     });
 
-    const words = [metrics.slice(0, wordBreak), metrics.slice(wordBreak)].map(word => ({
-      ink: word.reduce((sum, metric) => sum + inkWidth(metric), 0),
-      gaps: word.length - 1,
-    }));
-    // Equal word widths keep both the center gap and the outer margins symmetric.
-    const wordWidth = Math.max(...words.map(word => word.ink + word.gaps * 8));
-    const tracking = words.map(word => (wordWidth - word.ink) / word.gaps);
-    const centerClearance = Math.min(16, width * 0.035);
-    const finalScale = Math.min(1, (width * 0.82 - 2 * centerClearance) / (2 * wordWidth), height * 0.72 / referenceHeight);
-    const titleLeft = width / 2 - centerClearance - wordWidth * finalScale;
-    const ascent = Math.max(...metrics.map(metric => metric.actualBoundingBoxAscent));
-    const descent = Math.max(...metrics.map(metric => metric.actualBoundingBoxDescent));
-    const baseline = (height + (ascent - descent) * finalScale) / 2;
-    let x = titleLeft;
+    const titleMetrics = context.measureText(title);
+    context.font = `500 ${subtitleSize}px ${fontFamily}`;
+    const subtitleMetrics = context.measureText(subtitle);
+    const displayScale = Math.min(1, width * 0.88 / Math.max(inkWidth(titleMetrics) * titleSize / 268, inkWidth(subtitleMetrics)));
+    const finalScale = titleSize / 268 * displayScale;
+    const titleOrigin = (width + (titleMetrics.actualBoundingBoxLeft - titleMetrics.actualBoundingBoxRight) * finalScale) / 2;
+    const baseline = height * (195 / referenceHeight);
+    context.font = font;
     const finalLetters = Array.from(characters, (letter, index) => {
+      const titleIndex = index < wordBreak ? index : index + 1;
+      const prefixWidth = context.measureText(title.slice(0, titleIndex + 1)).width;
+      const x = titleOrigin + (prefixWidth - metrics[index].width - metrics[index].actualBoundingBoxLeft) * finalScale;
       const glyph = buildGlyph(letter, metrics[index], x, baseline, finalScale);
-      const wordIndex = index < wordBreak ? 0 : 1;
-      const followingGap = index === wordBreak - 1 ? 2 * centerClearance : tracking[wordIndex] * finalScale;
-      x += inkWidth(metrics[index]) * finalScale + followingGap;
       const arrival = index * finalLetterInterval;
       return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
     });
@@ -177,7 +187,13 @@
       letters,
       shots: [cameraShot(letters.slice(0, 2)), cameraShot(letters.slice(2))],
     }));
-    scenes.push({ letters: finalLetters, final: true });
+    scenes.push({
+      letters: finalLetters,
+      final: true,
+      subtitleFont: `500 ${subtitleSize * displayScale}px ${fontFamily}`,
+      subtitleX: (width + (subtitleMetrics.actualBoundingBoxLeft - subtitleMetrics.actualBoundingBoxRight) * displayScale) / 2,
+      subtitleBaseline: baseline + 62 * displayScale,
+    });
   }
 
   function cameraShot(letters) {
@@ -398,6 +414,17 @@
     context.strokeStyle = color;
     if (!motion.matches) drawFibers(time, zoom);
     if (scene) drawLetters(scene, sceneTime, zoom);
+    if (scene?.final) {
+      const fadeDuration = 180;
+      const subtitleStart = scene.letters.at(-1).traceEnd - fadeDuration;
+      const progress = clamp((sceneTime - subtitleStart) / fadeDuration);
+      if (progress > 0) {
+        context.globalAlpha = ease(progress);
+        context.fillStyle = '#fff';
+        context.font = scene.subtitleFont;
+        context.fillText(subtitle, scene.subtitleX, scene.subtitleBaseline);
+      }
+    }
   }
 
   function drawCloseup(scene, time, sceneTime) {
@@ -512,5 +539,5 @@
     }).observe(cover);
   }
 
-  document.fonts.load(font, title).then(start, start);
+  document.fonts.load(font, title + subtitle).then(start, start);
 })();
