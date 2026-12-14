@@ -59,7 +59,6 @@
   const finalLetterInterval = 88;
   const finalStrokeDuration = 616;
   const fiberColors = ['#a2f1ff', '#adaaff'];
-  const prismColors = ['#ff9ed9', '#ffe58a', '#aaf9d1', '#92e9ff', '#b4a5ff', '#ffafd9'];
   const centerGlowColors = [fiberColors[0], '#ff8bcc', '#f9f7dd'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -184,19 +183,13 @@
     const finalScale = titleSize / referenceFontSize * displayScale;
     const titleOrigin = (width + (titleMetrics.actualBoundingBoxLeft - titleMetrics.actualBoundingBoxRight) * finalScale) / 2;
     const baseline = height * (195 / referenceHeight);
-    const prism = {
-      left: titleOrigin - titleMetrics.actualBoundingBoxLeft * finalScale,
-      right: titleOrigin + titleMetrics.actualBoundingBoxRight * finalScale,
-      top: baseline - titleMetrics.actualBoundingBoxAscent * finalScale,
-      bottom: baseline,
-    };
     context.font = titleFont;
     const finalLetters = Array.from(characters, (letter, index) => {
       const titleIndex = index < wordBreak ? index : index + 1;
       const prefixWidth = context.measureText(title.slice(0, titleIndex + 1)).width;
       const metric = titleGlyphMetrics[index];
       const x = titleOrigin + (prefixWidth - metric.width - metric.actualBoundingBoxLeft) * finalScale;
-      const glyph = buildGlyph(letter, metric, x, baseline, finalScale, titleFont, prism);
+      const glyph = buildGlyph(letter, metric, x, baseline, finalScale, titleFont);
       const arrival = index * finalLetterInterval;
       return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
     });
@@ -247,7 +240,7 @@
     };
   }
 
-  function buildGlyph(letter, metrics, x, baseline, scale, glyphFont, prism) {
+  function buildGlyph(letter, metrics, x, baseline, scale, glyphFont) {
     const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
     const glyphWidth = inkWidth * scale;
@@ -264,16 +257,7 @@
     const ink = bitmap.getContext('2d');
     ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
     ink.font = glyphFont;
-    if (prism) {
-      const gradient = ink.createLinearGradient(
-        (prism.left - x) / scale, (prism.top - y) / scale,
-        (prism.right - x) / scale, (prism.bottom - y) / scale
-      );
-      prismColors.forEach((tint, index) => gradient.addColorStop(index / (prismColors.length - 1), tint));
-      ink.fillStyle = gradient;
-    } else {
-      ink.fillStyle = '#fff';
-    }
+    ink.fillStyle = '#fff';
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
     const mask = document.createElement('canvas');

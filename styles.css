@@ -61,9 +61,7 @@ body {
 
 .portfolio-cover-heading {
   font-weight: 200;
-  background: linear-gradient(105deg, #ff9ed9, #ffe58a, #aaf9d1, #92e9ff, #b4a5ff, #ffafd9);
-  background-clip: text;
-  color: transparent;
+  color: #fff;
 }
 
 .portfolio-cover-subtitle {
