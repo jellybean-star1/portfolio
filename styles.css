@@ -42,6 +42,10 @@ body {
   letter-spacing: 0.12em;
 }
 
+.portfolio-cover[data-animated] {
+  background-image: none;
+}
+
 .portfolio-cover[data-animated] .portfolio-cover-title {
   position: absolute;
   width: 1px;
