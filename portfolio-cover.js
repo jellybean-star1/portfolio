@@ -1,11 +1,7 @@
 (() => {
   const canvas = document.querySelector('.portfolio-cover-canvas');
-  const coverContext = canvas?.getContext('2d');
-  if (!coverContext) return;
-
-  const closeupCanvas = document.createElement('canvas');
-  const closeupContext = closeupCanvas.getContext('2d');
-  let context = coverContext;
+  const context = canvas?.getContext('2d');
+  if (!context) return;
   const cover = canvas.parentElement;
   const trigger = cover.querySelector('.portfolio-cover-trigger');
 
@@ -29,29 +25,26 @@
   const referenceWidth = 1440;
   const referenceHeight = 900;
   const referenceLetters = [
-    { x: 260, baseline: 725, origin: [0, 848] },
+    { x: 260, baseline: 727, origin: [0, 848] },
     { x: 466, baseline: 727, origin: [466, 0], axis: 'vertical' },
     { x: 668, baseline: 365, origin: [0, 364], axis: 'horizontal' },
     { x: 899, baseline: 365, origin: [899, 900], axis: 'vertical' },
-    { x: 1109, baseline: 367, origin: [1417, 0] },
+    { x: 1109, baseline: 365, origin: [1417, 0] },
     { x: 250, baseline: 370, origin: [252, 900], axis: 'vertical' },
-    { x: 432, baseline: 368, origin: [808, 0] },
+    { x: 432, baseline: 370, origin: [808, 0] },
     { x: 745, baseline: 745, origin: [0, 558], axis: 'horizontal' },
     { x: 828, baseline: 745, origin: [828, 900], axis: 'vertical' },
-    { x: 1040, baseline: 743, origin: [1440, 293] },
+    { x: 1040, baseline: 745, origin: [1440, 293] },
   ];
   // The first pair in each word draws before its final three letters.
-  const lineStarts = [0, 235, 775, 1030, 1160, 0, 235, 775, 1030, 1160];
+  const shotDuration = 1100;
+  const lineStarts = [0, 335, shotDuration, shotDuration + 360, shotDuration + 545];
   const title = 'START POINT';
   const wordBreak = title.indexOf(' ');
   const characters = title.replace(' ', '');
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const shotDuration = 775;
-  const closeupEnd = 2 * shotDuration;
-  const fadeDuration = 270;
-  const wideViewStart = closeupEnd + fadeDuration;
-  const slideStart = wideViewStart + 380;
+  const slideStart = 2 * shotDuration;
   const slideDuration = 156;
   const sceneDuration = slideStart + slideDuration;
   const finalLetterInterval = 88;
@@ -142,7 +135,7 @@
       const glyph = buildGlyph(characters[index], metrics[index], x * horizontalScale, baseline * verticalScale, scale);
       const [first] = glyph.strokes[0].vertices;
       const anchor = { x: glyph.left - glyph.pad + first.x, y: glyph.top - glyph.pad + first.y };
-      const start = lineStarts[index];
+      const start = lineStarts[index % lineStarts.length];
       const arrival = start + 175;
       const traceEnd = arrival + 190;
       return {
@@ -161,9 +154,12 @@
     const titleWidth = metrics.reduce((sum, metric) => sum + inkWidth(metric), (characters.length - 2) * gap + wordGap);
     const finalScale = Math.min(1, width * 0.82 / titleWidth, height * 0.72 / referenceHeight);
     const titleLeft = (width - titleWidth * finalScale) / 2;
+    const ascent = Math.max(...metrics.map(metric => metric.actualBoundingBoxAscent));
+    const descent = Math.max(...metrics.map(metric => metric.actualBoundingBoxDescent));
+    const baseline = (height + (ascent - descent) * finalScale) / 2;
     let x = titleLeft;
     const finalLetters = Array.from(characters, (letter, index) => {
-      const glyph = buildGlyph(letter, metrics[index], x, height * 0.433, finalScale);
+      const glyph = buildGlyph(letter, metrics[index], x, baseline, finalScale);
       const followingGap = index === wordBreak - 1 ? wordGap : gap;
       x += (inkWidth(metrics[index]) + followingGap) * finalScale;
       const arrival = index * finalLetterInterval;
@@ -185,9 +181,8 @@
     const bottom = Math.max(...letters.map(letter => letter.top + letter.inkHeight));
     return {
       startX: first.left + first.inkWidth / 2,
-      startY: first.top + first.inkHeight / 2,
       endX: (left + right) / 2,
-      endY: (top + bottom) / 2,
+      centerY: (top + bottom) / 2,
       startZoom: Math.min(3.8, width / (first.inkWidth * 1.22), height / (first.inkHeight * 1.24)),
       endZoom: Math.min(2.65, width / ((right - left) * 1.22), height / ((bottom - top) * 1.3)),
     };
@@ -413,11 +408,10 @@
     const progress = ease(clamp((shotTime - 105) / (shotDuration - 105)));
     const zoom = mix(shot.startZoom, shot.endZoom, progress);
     const x = mix(shot.startX, shot.endX, progress);
-    const y = mix(shot.startY, shot.endY, progress);
     context.save();
     context.translate(width / 2, height / 2);
     context.scale(zoom, zoom);
-    context.translate(-x, -y);
+    context.translate(-x, -shot.centerY);
     drawScene(scene, time, sceneTime, zoom);
     context.restore();
   }
@@ -431,20 +425,10 @@
       context.clip();
     }
 
-    if (scene?.shots && sceneTime < closeupEnd) {
+    if (scene?.shots) {
       drawCloseup(scene, time, sceneTime);
     } else {
       drawScene(scene, time, sceneTime);
-      if (scene?.shots && sceneTime < wideViewStart) {
-        // Fade the close shot over an independently rendered full view.
-        closeupContext.fillStyle = getComputedStyle(cover).backgroundColor;
-        closeupContext.fillRect(0, 0, width, height);
-        context = closeupContext;
-        drawCloseup(scene, time, sceneTime);
-        context = coverContext;
-        context.globalAlpha = 1 - ease(clamp((sceneTime - closeupEnd) / fadeDuration));
-        context.drawImage(closeupCanvas, 0, 0, width, height);
-      }
     }
     context.restore();
   }
@@ -481,9 +465,6 @@
     density = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
-    closeupCanvas.width = canvas.width;
-    closeupCanvas.height = canvas.height;
-    closeupContext.setTransform(density, 0, 0, density, 0, 0);
     context.setTransform(density, 0, 0, density, 0, 0);
     buildGrid();
     draw(performance.now());
