@@ -328,19 +328,10 @@
     return mask;
   }
 
-  function drawLetters(scene, time) {
-    let prism = 0;
+  function drawLetters(scene, time, transition) {
+    const prism = ease(clamp(transition / 0.65));
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time);
-      const progress = clamp((time - scene.prismStart) / (sceneDuration - scene.prismStart));
-      prism = ease(clamp(progress / 0.65));
-      if (progress > 0) {
-        const zoom = 1 + 0.18 * ease(progress);
-        const exitOffset = width * progress ** 3;
-        context.translate(width / 2 - exitOffset, height / 2);
-        context.scale(zoom, zoom);
-        context.translate(-width / 2, -height / 2);
-      }
     }
 
     for (const letter of scene.letters) {
@@ -402,19 +393,14 @@
     context.restore();
   }
 
-  function draw(time, delta = 0) {
-    if (!width || !height) return;
-    const reduced = motion.matches;
-    const idle = revealStart === undefined;
-    const elapsed = idle ? 0 : reduced ? sequenceDuration
-      : clamp((time - revealStart) / playbackDuration) * sequenceDuration;
-    const scene = scenes.find(({ end }) => elapsed < end) ?? scenes[2];
-    const sceneTime = elapsed - scene.start;
-    const locked = idle && hovering;
-    if (!locked && !reduced) rotation = (rotation + delta / turnDuration * 2 * Math.PI) % (2 * Math.PI);
-    lockAmount = idle ? mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70)) : 0;
-
-    context.clearRect(0, 0, width, height);
+  function drawPanel(scene, time, sceneTime = 0, offset = 0, transition = 0) {
+    context.save();
+    if (offset !== 0) {
+      context.translate(offset, 0);
+      context.beginPath();
+      context.rect(0, 0, width, height);
+      context.clip();
+    }
     context.fillStyle = color;
     context.strokeStyle = color;
     context.globalAlpha = 0.58;
@@ -424,16 +410,35 @@
     }
     context.fill();
 
-    if (!reduced && (idle || scene.final)) drawFibers(time);
-
-    if (!idle) {
-      context.save();
-      drawLetters(scene, sceneTime);
-      context.restore();
-    }
+    if (!motion.matches && (!scene || scene.final)) drawFibers(time);
+    if (scene) drawLetters(scene, sceneTime, transition);
     context.globalAlpha = 1;
     drawCenter(width / 2, height / 2, time);
-    context.globalAlpha = 1;
+    context.restore();
+  }
+
+  function draw(time, delta = 0) {
+    if (!width || !height) return;
+    const reduced = motion.matches;
+    const idle = revealStart === undefined;
+    const locked = idle && hovering;
+    if (!locked && !reduced) rotation = (rotation + delta / turnDuration * 2 * Math.PI) % (2 * Math.PI);
+    lockAmount = idle ? mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70)) : 0;
+
+    context.clearRect(0, 0, width, height);
+    if (idle) {
+      drawPanel(null, time);
+      return;
+    }
+
+    const elapsed = reduced ? sequenceDuration : clamp((time - revealStart) / playbackDuration) * sequenceDuration;
+    const index = Math.min(scenes.length - 1, Math.floor(elapsed / sceneDuration));
+    const scene = scenes[index];
+    const sceneTime = elapsed - scene.start;
+    const transition = scene.final ? 0 : clamp((sceneTime - scene.prismStart) / (sceneDuration - scene.prismStart));
+    const offset = -width * ease(transition);
+    drawPanel(scene, time, sceneTime, offset, transition);
+    if (transition > 0) drawPanel(scenes[index + 1], time, 0, width + offset);
   }
 
   function resize() {
