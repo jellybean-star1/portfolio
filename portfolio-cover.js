@@ -41,10 +41,11 @@
     { baseline: 745, origin: [1440, 293] },
   ];
   // The first pair in each word draws before its final three letters.
-  const shotDuration = 1100;
-  const lineStarts = [0, 320, shotDuration, shotDuration + 230, shotDuration + 450];
-  const incomingLineDuration = 265;
+  const shotDuration = 1520;
+  const lineStarts = [0, 220, shotDuration, shotDuration + 120, shotDuration + 240];
+  const incomingLineDuration = 500;
   const incomingStrokeDuration = 300;
+  const incomingRetractDuration = 430;
   const title = 'START POINT';
   const subtitle = 'The First Signal Within';
   const titleSize = 80;
@@ -57,7 +58,7 @@
   const slideDuration = 240;
   const sceneDuration = slideStart + slideDuration;
   const finalLetterInterval = 88;
-  const finalStrokeDuration = 616;
+  const finalStrokeDuration = 648;
   const fiberColors = ['#a2f1ff', '#adaaff'];
   const centerGlowColors = [fiberColors[0], '#ff8bcc', '#f9f7dd'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -170,7 +171,7 @@
           x: axis === 'vertical' ? anchor.x : origin[0] * horizontalScale,
           y: axis === 'horizontal' ? anchor.y : origin[1] * verticalScale,
         },
-        start, arrival, traceEnd, retractEnd: traceEnd + 180,
+        start, arrival, traceEnd, retractEnd: traceEnd + incomingRetractDuration,
       };
     });
 
@@ -337,16 +338,25 @@
     }
   }
 
-  function drawApproach(letter, time, zoom) {
+  function drawApproach(letter, time, zoom, view) {
     if (time <= letter.start || time >= letter.retractEnd) return;
     const head = ease(clamp((time - letter.start) / (letter.arrival - letter.start)));
     const tail = ease(clamp((time - letter.traceEnd) / (letter.retractEnd - letter.traceEnd)));
 
     const { origin, anchor } = letter;
+    // Time the visible portion of the guide from the current camera edge.
+    const dx = anchor.x - origin.x;
+    const dy = anchor.y - origin.y;
+    const enterX = dx === 0 ? 0 : ((dx > 0 ? view.left : view.right) - origin.x) / dx;
+    const enterY = dy === 0 ? 0 : ((dy > 0 ? view.top : view.bottom) - origin.y) / dy;
+    const entry = Math.max(0, enterX, enterY);
+    if (entry >= 1) return;
+    const startX = mix(origin.x, anchor.x, entry);
+    const startY = mix(origin.y, anchor.y, entry);
     context.lineWidth = 1 / zoom;
-    context.globalAlpha = 0.76;
-    line(mix(origin.x, anchor.x, tail), mix(origin.y, anchor.y, tail),
-      mix(origin.x, anchor.x, head), mix(origin.y, anchor.y, head));
+    context.globalAlpha = 0.88;
+    line(mix(startX, anchor.x, tail), mix(startY, anchor.y, tail),
+      mix(startX, anchor.x, head), mix(startY, anchor.y, head));
   }
 
   function maskedGlyph(letter, progress) {
@@ -379,9 +389,9 @@
     return mask;
   }
 
-  function drawLetters(scene, time, zoom) {
-    if (!scene.final) {
-      for (const letter of scene.letters) drawApproach(letter, time, zoom);
+  function drawLetters(scene, time, zoom, view) {
+    if (view) {
+      for (const letter of scene.letters) drawApproach(letter, time, zoom, view);
     }
 
     for (const letter of scene.letters) {
@@ -444,10 +454,10 @@
     context.restore();
   }
 
-  function drawScene(scene, time, sceneTime, zoom = 1) {
+  function drawScene(scene, time, sceneTime, zoom = 1, view) {
     context.strokeStyle = color;
     if (!motion.matches) drawFibers(time, zoom);
-    if (scene) drawLetters(scene, sceneTime, zoom);
+    if (scene) drawLetters(scene, sceneTime, zoom, view);
     if (scene?.final) {
       const fadeDuration = 180;
       const subtitleStart = scene.letters.at(-1).traceEnd - fadeDuration;
@@ -468,13 +478,21 @@
     const progress = ease(clamp(shotTime / shotDuration));
     const zoom = mix(shot.startZoom, shot.endZoom, progress);
     const x = mix(shot.startX, shot.endX, progress);
+    const y = shot.centerY;
+    const halfWidth = width / (2 * zoom);
+    const halfHeight = height / (2 * zoom);
     context.save();
     context.translate(width / 2, height / 2);
     context.scale(zoom, zoom);
-    context.translate(-x, -shot.centerY);
+    context.translate(-x, -y);
     const { nodes, tint, headStart } = shot.fiber;
     drawFiber(nodes, tint, headStart + shotTime * fiberSpeed, zoom, true);
-    drawScene(scene, time, sceneTime, zoom);
+    drawScene(scene, time, sceneTime, zoom, {
+      left: x - halfWidth,
+      right: x + halfWidth,
+      top: y - halfHeight,
+      bottom: y + halfHeight,
+    });
     context.restore();
   }
 
