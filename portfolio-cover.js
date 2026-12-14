@@ -476,7 +476,7 @@
     }
     context.fill();
 
-    if (!motion.matches && (!scene || scene.final)) drawFibers(time);
+    if (!motion.matches) drawFibers(time);
     if (scene) drawLetters(scene, sceneTime);
     context.globalAlpha = 1;
     drawCenter(width / 2, height / 2, time);
