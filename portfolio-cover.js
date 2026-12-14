@@ -31,7 +31,8 @@
     { x: 901, baseline: 747, origin: [0, 565], target: [883, 565] },
     { x: 967, baseline: 746, origin: [529, 900], target: [981, 600] },
   ];
-  const arrivalDelays = [4, 24, 0, 34, 16, 0, 29, 9, 37];
+  // In layout order: PORT, then FO above LIO.
+  const arrivalDelays = [0, 18, 54, 36, 0, 72, 18, 54, 36];
   const title = 'PORTFOLIO';
   const color = '#f7f4ee';
   const turnDuration = 3200;
@@ -42,6 +43,7 @@
   const prismDuration = 66;
   const wipeDuration = 84;
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', '#ff8bcc', '#ffc3a5', '#f9f7dd', '#75f5e3'];
+  const fiberColors = ['#a2f1ff', '#adaaff'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -105,7 +107,7 @@
         nodes.push({ ...point, distance: (previous?.distance ?? 0) + step });
       }
       const centerDistance = nodes.find(point => point.x === center.x && point.y === center.y).distance;
-      return { nodes, centerDistance, length: nodes.at(-1).distance, tint: index % 2 ? '#adaaff' : '#a2f1ff' };
+      return { nodes, centerDistance, length: nodes.at(-1).distance, tint: fiberColors[index % 2] };
     });
     // Keep the pace of the regular grid steps, including through longer bends.
     fiberSpeed = spacing / 278;
@@ -130,7 +132,7 @@
       const arrival = start + 74;
       const traceEnd = arrival + 54 + index % 3 * 8;
       return {
-        ...buildGlyph(title[index], metrics[index], left, bottom, scale, true),
+        ...buildGlyph(title[index], metrics[index], left, bottom, scale),
         anchor, origin: {
           x: origin[0] * horizontalScale,
           y: origin[1] === target[1] ? anchor.y : origin[1] * verticalScale,
@@ -142,9 +144,10 @@
     const gap = 12;
     const titleWidth = metrics.reduce((sum, metric) => sum + inkWidth(metric), (title.length - 1) * gap);
     const finalScale = Math.min(1, width * 0.77 / titleWidth, height * 0.72 / referenceHeight);
-    let x = (width - titleWidth * finalScale) / 2;
+    const titleLeft = (width - titleWidth * finalScale) / 2;
+    let x = titleLeft;
     const finalLetters = Array.from(title, (letter, index) => {
-      const glyph = buildGlyph(letter, metrics[index], x, height * 0.433, finalScale, false);
+      const glyph = buildGlyph(letter, metrics[index], x, height * 0.433, finalScale, { left: titleLeft, width: titleWidth });
       x += (inkWidth(metrics[index]) + gap) * finalScale;
       return { ...glyph, arrival: index * 16, traceEnd: 112 + index * 16 };
     });
@@ -157,7 +160,7 @@
     scenes.push({ letters: finalLetters, final: true, start: sceneDuration * 2 });
   }
 
-  function buildGlyph(letter, metrics, x, baseline, scale, prismEnabled) {
+  function buildGlyph(letter, metrics, x, baseline, scale, fiberFill) {
     const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
     const glyphWidth = inkWidth * scale;
@@ -175,10 +178,18 @@
     ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
     ink.font = font;
     ink.fillStyle = '#fff';
+    if (fiberFill) {
+      const start = (fiberFill.left - x) / scale;
+      const gradient = ink.createLinearGradient(start, 0, start + fiberFill.width, 0);
+      gradient.addColorStop(0, fiberColors[0]);
+      gradient.addColorStop(0.5, fiberColors[1]);
+      gradient.addColorStop(1, fiberColors[0]);
+      ink.fillStyle = gradient;
+    }
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
     let prism;
-    if (prismEnabled) {
+    if (!fiberFill) {
       prism = document.createElement('canvas');
       prism.width = bitmapWidth;
       prism.height = bitmapHeight;
