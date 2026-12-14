@@ -6,7 +6,7 @@
   const cover = canvas.parentElement;
   const trigger = cover.querySelector('.portfolio-cover-trigger');
 
-  // Pen guides uncover the corresponding Michroma glyph one stroke at a time.
+  // Pen guides uncover the corresponding Orbitron glyph one stroke at a time.
   const penGuides = {
     P: [[[0.55, 10], [0.55, 0.55], [7.8, 0.55], [9.2, 0.9], [9.55, 1.9], [9.55, 4.2], [9.05, 5.25], [7.8, 5.6], [0.55, 5.6]]],
     O: [[[2.6, 0.55], [7.4, 0.55], [8.9, 0.95], [9.45, 2.3], [9.45, 7.7], [8.9, 9.05], [7.4, 9.45], [2.6, 9.45], [1.1, 9.05], [0.55, 7.7], [0.55, 2.3], [1.1, 0.95], [2.6, 0.55]]],
@@ -16,23 +16,11 @@
     L: [[[0.67, 0], [0.67, 9.45], [10, 9.45]]],
     I: [[[5, 0], [5, 10]]],
   };
-  const font = '100px Michroma, sans-serif';
+  const font = '100px Orbitron, sans-serif';
   const title = 'PORTFOLIO';
-  // Each letter is placed as [column, row, width in cells, height in cells].
-  const wideLayout = [
-    [1, 1, 3, 4], [2, 6, 2, 1], [6, 4, 2, 2],
-    [7, 7, 2, 2], [12, 3, 2, 2], [13, 6, 2, 3],
-    [15, 1, 2, 2], [17, 4, 1, 2], [18, 7, 1, 2],
-  ];
-  const narrowLayout = [
-    [0, 3, 2, 4], [3, 5, 1, 2], [5, 3, 2, 3],
-    [0, 9, 2, 3], [3, 8, 1, 2], [5, 10, 2, 3],
-    [0, 15, 1, 3], [3, 16, 1, 2], [5, 16, 2, 3],
-  ];
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const revealDuration = 3600;
-  const retractDuration = 460;
+  const revealDuration = 6600;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -61,10 +49,6 @@
     const spacing = Math.min(72, Math.max(36, width * 0.05));
     const columns = Math.max(1, Math.floor(width / spacing + 1e-6));
     const rows = Math.max(1, Math.floor(height / spacing + 1e-6));
-    const narrow = columns < 20;
-    const layout = narrow ? narrowLayout : wideLayout;
-    const designColumns = narrow ? 8 : 20;
-    const designRows = narrow ? 20 : 12;
     const originX = (width - (columns - 1) * spacing) / 2;
     const originY = (height - (rows - 1) * spacing) / 2;
 
@@ -75,49 +59,65 @@
       phase: random(index + 300),
       period: mix(4200, 6500, random(index + 520)),
     }));
+    layoutLetters();
+  }
+
+  function nearestEdge(anchor, index) {
+    const offset = (random(index + 500) - 0.5) * Math.min(96, width * 0.14);
+    const edges = [
+      { distance: anchor.y, x: anchor.x + offset, y: -16 },
+      { distance: height - anchor.y, x: anchor.x + offset, y: height + 16 },
+      { distance: anchor.x, x: -16, y: anchor.y + offset },
+      { distance: width - anchor.x, x: width + 16, y: anchor.y + offset },
+    ];
+    return edges.reduce((nearest, edge) => edge.distance < nearest.distance ? edge : nearest);
+  }
+
+  function layoutLetters() {
+    context.font = font;
+    const metrics = Array.from(title, letter => context.measureText(letter));
+    const inkWidth = measure => measure.actualBoundingBoxLeft + measure.actualBoundingBoxRight;
+    const gap = 8;
+    const groupWidth = group => group.reduce((sum, measure) => sum + inkWidth(measure), (group.length - 1) * gap);
+    const leftWidth = groupWidth(metrics.slice(0, 4));
+    const rightWidth = groupWidth(metrics.slice(4));
+    const tallest = Math.max(...metrics.map(measure => measure.actualBoundingBoxAscent + measure.actualBoundingBoxDescent));
+    const centerSpace = Math.min(62, Math.max(18, width * 0.04));
+    const scale = Math.min((width * 0.46 - centerSpace / 2) / Math.max(leftWidth, rightWidth), height * 0.19 / tallest);
+    const baseline = height / 2;
+    let x = width / 2 - centerSpace / 2 - leftWidth * scale;
+
     letters = Array.from(title, (letter, index) => {
-      const [column, row, letterWidth, letterHeight] = layout[index];
-      const cellWidth = (columns - 1) * spacing / (designColumns - 1);
-      const cellHeight = (rows - 1) * spacing / (designRows - 1);
-      const left = originX + column * cellWidth;
-      const top = originY + row * cellHeight;
-      const right = left + letterWidth * cellWidth;
-      const bottom = top + letterHeight * cellHeight;
-      const centerX = (left + right) / 2;
-      const centerY = (top + bottom) / 2;
+      if (index === 4) x = width / 2 + centerSpace / 2;
+      const glyph = buildGlyph(letter, metrics[index], x, baseline, Math.max(0.01, scale));
+      x += (inkWidth(metrics[index]) + gap) * scale;
+
+      const centerX = (glyph.left + glyph.right) / 2;
+      const centerY = (glyph.top + glyph.bottom) / 2;
       const anchor = points.reduce((nearest, point) =>
         Math.hypot(point.x - centerX, point.y - centerY) < Math.hypot(nearest.x - centerX, nearest.y - centerY)
           ? point
           : nearest
       );
-      const edge = random(index + 500);
-      const origins = [
-        { x: width * edge, y: -16 },
-        { x: width + 16, y: height * edge },
-        { x: width * edge, y: height + 16 },
-        { x: -16, y: height * edge },
-      ];
       return {
-        anchor,
-        ...buildGlyph(letter, left, top, right, bottom),
-        origin: origins[index % origins.length],
-        start: 120 + random(index + 240) * 1150,
-        approach: mix(460, 830, random(index + 360)),
-        drawing: mix(510, 990, random(index + 456)),
+        ...glyph, anchor,
+        origin: nearestEdge(anchor, index),
+        start: 150 + random(index + 240) * 1750,
+        approach: mix(1450, 2200, random(index + 360)),
+        drawing: mix(770, 1270, random(index + 456)),
+        retract: mix(1050, 1550, random(index + 780)),
         offsetX: 0,
         offsetY: 0,
       };
     });
   }
 
-  function buildGlyph(letter, left, top, right, bottom) {
-    context.font = font;
-    const metrics = context.measureText(letter);
+  function buildGlyph(letter, metrics, x, baseline, scale) {
     const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
-    const scale = Math.min((right - left) / inkWidth, (bottom - top) / inkHeight);
     const glyphWidth = inkWidth * scale;
     const glyphHeight = inkHeight * scale;
+    const y = baseline - metrics.actualBoundingBoxAscent * scale;
     const pad = 2;
     const bitmapWidth = Math.max(1, Math.ceil((glyphWidth + 2 * pad) * density));
     const bitmapHeight = Math.max(1, Math.ceil((glyphHeight + 2 * pad) * density));
@@ -153,8 +153,6 @@
     });
     const penLift = glyphHeight * 0.1;
     const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
-    const x = (left + right - glyphWidth) / 2;
-    const y = (top + bottom - glyphHeight) / 2;
     return {
       bitmap, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
       left: x, top: y, right: x + glyphWidth, bottom: y + glyphHeight,
@@ -205,7 +203,7 @@
   function drawApproach(letter, time) {
     if (time <= 0) return;
     const head = ease(clamp(time / letter.approach));
-    const tail = ease(clamp((time - letter.approach - letter.drawing) / retractDuration));
+    const tail = ease(clamp((time - letter.approach - letter.drawing) / letter.retract));
     if (tail === 1) return;
 
     const { origin, anchor } = letter;
