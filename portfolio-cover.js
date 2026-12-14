@@ -39,8 +39,6 @@
   const sceneDuration = 380;
   const sequenceDuration = 1000;
   const playbackDuration = 3000;
-  const prismDuration = 66;
-  const gapDuration = 16;
   const prismPink = '#ff8bcc';
   const prismYellow = '#f9f7dd';
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', prismPink, '#ffc3a5', prismYellow, '#75f5e3'];
@@ -157,9 +155,7 @@
       const prismStart = Math.max(...letters.map(letter => letter.traceEnd));
       return {
         letters, start: index * sceneDuration, end: (index + 1) * sceneDuration,
-        prismStart, slideStart: prismStart + prismDuration, slideEnd: sceneDuration - gapDuration,
-        exitX: index === 0 ? -width : 0,
-        exitY: index === 1 ? -height : 0,
+        prismStart,
       };
     });
     scenes.push({ letters: finalLetters, final: true, start: sceneDuration * 2 });
@@ -254,16 +250,25 @@
   function drawCenter(x, y, time) {
     const lock = ease(lockAmount);
     const size = 6 + lock * 5;
-    const radius = size / 2;
+    const glowRadius = size * 2.6;
 
     context.save();
     context.translate(x, y);
     context.rotate(rotation);
-    const fill = context.createLinearGradient(-radius, -radius, radius, radius);
-    spectrum.forEach((stop, index) => fill.addColorStop(index / (spectrum.length - 1), stop));
-    context.fillStyle = fill;
-    context.shadowColor = prismPink;
-    context.shadowBlur = motion.matches ? 11 : 11 + 3 * Math.sin(time / 720);
+    context.globalAlpha = motion.matches ? 0.78 : 0.78 + 0.12 * Math.sin(time / 720);
+    for (const [index, tint] of [fiberColors[0], prismPink, prismYellow].entries()) {
+      const angle = index * Math.PI * 2 / 3;
+      const glowX = Math.cos(angle) * size * 0.7;
+      const glowY = Math.sin(angle) * size * 0.7;
+      const halo = context.createRadialGradient(glowX, glowY, 0, glowX, glowY, glowRadius);
+      halo.addColorStop(0, tint + '58');
+      halo.addColorStop(0.45, tint + '20');
+      halo.addColorStop(1, tint + '00');
+      context.fillStyle = halo;
+      context.fillRect(glowX - glowRadius, glowY - glowRadius, glowRadius * 2, glowRadius * 2);
+    }
+    context.globalAlpha = 1;
+    context.fillStyle = '#fff';
     square(0, 0, size);
     context.restore();
 
@@ -324,9 +329,17 @@
   }
 
   function drawLetters(scene, time) {
-    const prism = scene.final ? 0 : ease(clamp((time - scene.prismStart) / prismDuration));
+    let prism = 0;
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time);
+      const progress = clamp((time - scene.prismStart) / (sceneDuration - scene.prismStart));
+      prism = ease(progress);
+      if (progress > 0) {
+        const zoom = 1 + 0.18 * prism;
+        context.translate(width / 2, height / 2);
+        context.scale(zoom, zoom);
+        context.translate(-width / 2, -height / 2);
+      }
     }
 
     for (const letter of scene.letters) {
@@ -396,7 +409,6 @@
       : clamp((time - revealStart) / playbackDuration) * sequenceDuration;
     const scene = scenes.find(({ end }) => elapsed < end) ?? scenes[2];
     const sceneTime = elapsed - scene.start;
-    const betweenScenes = !idle && !scene.final && sceneTime >= scene.slideEnd;
     const locked = idle && hovering;
     if (!locked && !reduced) rotation = (rotation + delta / turnDuration * 2 * Math.PI) % (2 * Math.PI);
     lockAmount = idle ? mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70)) : 0;
@@ -404,23 +416,17 @@
     context.clearRect(0, 0, width, height);
     context.fillStyle = color;
     context.strokeStyle = color;
-    if (!betweenScenes) {
-      context.globalAlpha = 0.58;
-      context.beginPath();
-      for (const { x, y } of points) {
-        context.rect(x - 0.65, y - 0.65, 1.3, 1.3);
-      }
-      context.fill();
+    context.globalAlpha = 0.58;
+    context.beginPath();
+    for (const { x, y } of points) {
+      context.rect(x - 0.65, y - 0.65, 1.3, 1.3);
     }
+    context.fill();
 
     if (!reduced && (idle || scene.final)) drawFibers(time);
 
-    if (!idle && !betweenScenes) {
+    if (!idle) {
       context.save();
-      if (!scene.final && sceneTime >= scene.slideStart) {
-        const slide = ease(clamp((sceneTime - scene.slideStart) / (scene.slideEnd - scene.slideStart)));
-        context.translate(scene.exitX * slide, scene.exitY * slide);
-      }
       drawLetters(scene, sceneTime);
       context.restore();
     }
