@@ -21,27 +21,26 @@
   const referenceHeight = 900;
   // Glyph positions and line endpoints are measured from the two reference frames.
   const referenceLetters = [
-    { x: 312, baseline: 727, origin: [0, 728], target: [309, 549] },
-    { x: 495, baseline: 727, origin: [1440, 548], target: [646, 548] },
-    { x: 748, baseline: 365, origin: [1049, 0], target: [752, 173] },
-    { x: 961, baseline: 365, origin: [0, 189], target: [950, 189] },
+    { x: 312, baseline: 727, origin: [0, 723], target: [313, 540] },
+    { x: 495, baseline: 727, origin: [1440, 538.5], target: [594, 538.5] },
+    { x: 748, baseline: 365, origin: [2, 178.5], target: [748, 178.5] },
+    { x: 961, baseline: 365, origin: [1269, 0], target: [962, 178] },
     { x: 297, baseline: 370, origin: [605, 0], target: [297, 179] },
-    { x: 470, baseline: 364, origin: [1440, 178], target: [596, 178] },
-    { x: 744, baseline: 745, origin: [223, 900], target: [741, 558] },
-    { x: 901, baseline: 747, origin: [0, 565], target: [883, 565] },
-    { x: 967, baseline: 746, origin: [529, 900], target: [981, 600] },
+    { x: 470, baseline: 364, origin: [1440, 178.5], target: [596, 178.5] },
+    { x: 744, baseline: 745, origin: [0, 558], target: [745, 558] },
+    { x: 901, baseline: 747, origin: [671, 900], target: [902, 747] },
+    { x: 967, baseline: 746, origin: [864, 900], target: [1106, 741] },
   ];
   // In layout order: PORT, then FO above LIO.
   const arrivalDelays = [0, 18, 54, 36, 0, 72, 18, 54, 36];
   const title = 'PORTFOLIO';
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const background = '#161616';
   const sceneDuration = 380;
   const sequenceDuration = 1000;
   const playbackDuration = 3000;
   const prismDuration = 66;
-  const wipeDuration = 84;
+  const gapDuration = 16;
   const prismPink = '#ff8bcc';
   const prismYellow = '#f9f7dd';
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', prismPink, '#ffc3a5', prismYellow, '#75f5e3'];
@@ -154,11 +153,15 @@
       return { ...glyph, arrival: index * 16, traceEnd: 112 + index * 16 };
     });
 
-    scenes = [incoming.slice(0, 4), incoming.slice(4)].map((letters, index) => ({
-      letters, start: index * sceneDuration, end: (index + 1) * sceneDuration,
-      prismStart: Math.max(...letters.map(letter => letter.traceEnd)),
-      wipeStart: sceneDuration - wipeDuration,
-    }));
+    scenes = [incoming.slice(0, 4), incoming.slice(4)].map((letters, index) => {
+      const prismStart = Math.max(...letters.map(letter => letter.traceEnd));
+      return {
+        letters, start: index * sceneDuration, end: (index + 1) * sceneDuration,
+        prismStart, slideStart: prismStart + prismDuration, slideEnd: sceneDuration - gapDuration,
+        exitX: index === 0 ? -width : 0,
+        exitY: index === 1 ? -height : 0,
+      };
+    });
     scenes.push({ letters: finalLetters, final: true, start: sceneDuration * 2 });
   }
 
@@ -250,22 +253,28 @@
 
   function drawCenter(x, y, time) {
     const lock = ease(lockAmount);
+    const size = 6 + lock * 5;
+    const radius = size / 2;
 
     context.save();
     context.translate(x, y);
     context.rotate(rotation);
-    context.shadowColor = color;
+    const fill = context.createLinearGradient(-radius, -radius, radius, radius);
+    spectrum.forEach((stop, index) => fill.addColorStop(index / (spectrum.length - 1), stop));
+    context.fillStyle = fill;
+    context.shadowColor = prismPink;
     context.shadowBlur = motion.matches ? 11 : 11 + 3 * Math.sin(time / 720);
-    square(0, 0, 6 + lock * 5);
+    square(0, 0, size);
     context.restore();
 
+    if (lock === 0) return;
     context.globalAlpha = 0.8 * lock;
     context.lineWidth = 1;
-    const radius = mix(26, 18, lock);
+    const reticleRadius = mix(26, 18, lock);
     for (const horizontal of [-1, 1]) {
       for (const vertical of [-1, 1]) {
-        const cornerX = x + horizontal * radius;
-        const cornerY = y + vertical * radius;
+        const cornerX = x + horizontal * reticleRadius;
+        const cornerY = y + vertical * reticleRadius;
         line(cornerX, cornerY, cornerX - horizontal * 8, cornerY);
         line(cornerX, cornerY, cornerX, cornerY - vertical * 8);
       }
@@ -379,26 +388,6 @@
     context.restore();
   }
 
-  function drawWipe(progress, vertical) {
-    const dimension = vertical ? height : width;
-    const edge = dimension * (1 - ease(progress));
-    context.globalAlpha = 1;
-    context.fillStyle = background;
-    if (vertical) context.fillRect(0, edge, width, height - edge);
-    else context.fillRect(edge, 0, width - edge, height);
-
-    const glow = Math.min(30, dimension * 0.06);
-    const gradient = vertical
-      ? context.createLinearGradient(0, edge - glow, 0, edge)
-      : context.createLinearGradient(edge - glow, 0, edge, 0);
-    gradient.addColorStop(0, '#a6ddff00');
-    gradient.addColorStop(1, '#b0c8ff54');
-    context.globalAlpha = Math.sin(progress * Math.PI);
-    context.fillStyle = gradient;
-    if (vertical) context.fillRect(0, edge - glow, width, glow);
-    else context.fillRect(edge - glow, 0, glow, height);
-  }
-
   function draw(time, delta = 0) {
     if (!width || !height) return;
     const reduced = motion.matches;
@@ -407,32 +396,36 @@
       : clamp((time - revealStart) / playbackDuration) * sequenceDuration;
     const scene = scenes.find(({ end }) => elapsed < end) ?? scenes[2];
     const sceneTime = elapsed - scene.start;
+    const betweenScenes = !idle && !scene.final && sceneTime >= scene.slideEnd;
+    const locked = idle && hovering;
+    if (!locked && !reduced) rotation = (rotation + delta / turnDuration * 2 * Math.PI) % (2 * Math.PI);
+    lockAmount = idle ? mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70)) : 0;
 
     context.clearRect(0, 0, width, height);
     context.fillStyle = color;
     context.strokeStyle = color;
-    context.globalAlpha = 0.58;
-    context.beginPath();
-    for (const { x, y } of points) {
-      context.rect(x - 0.65, y - 0.65, 1.3, 1.3);
+    if (!betweenScenes) {
+      context.globalAlpha = 0.58;
+      context.beginPath();
+      for (const { x, y } of points) {
+        context.rect(x - 0.65, y - 0.65, 1.3, 1.3);
+      }
+      context.fill();
     }
-    context.fill();
 
     if (!reduced && (idle || scene.final)) drawFibers(time);
 
-    context.globalAlpha = 1;
-    if (idle) {
-      const locked = hovering || trigger.matches(':focus-visible');
-      if (!locked && !reduced) rotation = (rotation + delta / turnDuration * 2 * Math.PI) % (2 * Math.PI);
-      lockAmount = mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70));
-      drawCenter(width / 2, height / 2, time);
-    } else {
-      square(width / 2, height / 2, 6);
-      drawLetters(scene, sceneTime);
-      if (!scene.final && sceneTime >= scene.wipeStart) {
-        drawWipe((sceneTime - scene.wipeStart) / wipeDuration, scene === scenes[1]);
+    if (!idle && !betweenScenes) {
+      context.save();
+      if (!scene.final && sceneTime >= scene.slideStart) {
+        const slide = ease(clamp((sceneTime - scene.slideStart) / (scene.slideEnd - scene.slideStart)));
+        context.translate(scene.exitX * slide, scene.exitY * slide);
       }
+      drawLetters(scene, sceneTime);
+      context.restore();
     }
+    context.globalAlpha = 1;
+    drawCenter(width / 2, height / 2, time);
     context.globalAlpha = 1;
   }
 
@@ -447,7 +440,7 @@
   }
 
   function tick(time) {
-    const delta = Math.min(64, time - (previousTime ?? time));
+    const delta = Math.max(0, Math.min(64, time - (previousTime ?? time)));
     previousTime = time;
     draw(time, delta);
     frame = requestAnimationFrame(tick);
@@ -469,11 +462,6 @@
     hovering = false;
     if (motion.matches) draw(performance.now());
   });
-  for (const event of ['focus', 'blur']) {
-    trigger.addEventListener(event, () => {
-      if (motion.matches) draw(performance.now());
-    });
-  }
   trigger.addEventListener('click', () => {
     if (revealStart !== undefined) return;
     revealStart = performance.now();
