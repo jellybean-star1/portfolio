@@ -1,7 +1,7 @@
 @font-face {
-  font-family: "Orbitron";
-  src: url("./assets/fonts/orbitron-latin.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Alexandria";
+  src: url("./assets/fonts/alexandria-latin.woff2") format("woff2");
+  font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
@@ -45,9 +45,9 @@ body {
 }
 
 .portfolio-cover-title {
-  font-family: "Orbitron", sans-serif;
-  font-size: clamp(1.5rem, 7vw, 5rem);
-  font-weight: 400;
+  font-family: "Alexandria", sans-serif;
+  font-size: min(12vw, 268px);
+  font-weight: 500;
   letter-spacing: 0.12em;
 }
 

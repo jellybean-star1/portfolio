@@ -6,35 +6,46 @@
   const cover = canvas.parentElement;
   const trigger = cover.querySelector('.portfolio-cover-trigger');
 
-  // Pen guides uncover the corresponding Orbitron glyph one stroke at a time.
+  // Pen guides uncover the corresponding Alexandria glyph one stroke at a time.
   const penGuides = {
     P: [[[0.55, 10], [0.55, 0.55], [7.8, 0.55], [9.2, 0.9], [9.55, 1.9], [9.55, 4.2], [9.05, 5.25], [7.8, 5.6], [0.55, 5.6]]],
-    O: [[[2.6, 0.55], [7.4, 0.55], [8.9, 0.95], [9.45, 2.3], [9.45, 7.7], [8.9, 9.05], [7.4, 9.45], [2.6, 9.45], [1.1, 9.05], [0.55, 7.7], [0.55, 2.3], [1.1, 0.95], [2.6, 0.55]]],
+    O: [[[5, 0.65], [7.2, 1.15], [8.7, 2.55], [9.3, 5], [8.7, 7.45], [7.2, 8.85], [5, 9.35], [2.8, 8.85], [1.3, 7.45], [0.7, 5], [1.3, 2.55], [2.8, 1.15], [5, 0.65]]],
     R: [[[0.55, 10], [0.55, 0.55], [7.8, 0.55], [9.2, 0.9], [9.55, 1.9], [9.55, 4], [9.05, 5.05], [7.8, 5.4], [0.55, 5.4]], [[7, 5.4], [9.2, 10]]],
     T: [[[0, 0.5], [10, 0.5]], [[5, 0.5], [5, 10]]],
     F: [[[10, 0.5], [0.65, 0.5], [0.65, 10]], [[0.65, 4.95], [9.6, 4.95]]],
     L: [[[0.67, 0], [0.67, 9.45], [10, 9.45]]],
     I: [[[5, 0], [5, 10]]],
   };
-  const font = '100px Orbitron, sans-serif';
+  const font = '500 268px Alexandria, sans-serif';
+  const referenceWidth = 1440;
+  const referenceHeight = 900;
+  // Glyph positions and line endpoints are measured from the two reference frames.
+  const referenceLetters = [
+    { x: 312, baseline: 727, origin: [0, 728], target: [309, 549] },
+    { x: 495, baseline: 727, origin: [1440, 548], target: [646, 548] },
+    { x: 748, baseline: 365, origin: [1049, 0], target: [752, 173] },
+    { x: 961, baseline: 365, origin: [0, 189], target: [950, 189] },
+    { x: 297, baseline: 370, origin: [605, 0], target: [297, 179] },
+    { x: 470, baseline: 364, origin: [1440, 178], target: [596, 178] },
+    { x: 744, baseline: 745, origin: [223, 900], target: [741, 558] },
+    { x: 901, baseline: 747, origin: [0, 565], target: [883, 565] },
+    { x: 967, baseline: 746, origin: [529, 900], target: [981, 600] },
+  ];
+  const arrivalDelays = [4, 24, 0, 34, 16, 0, 29, 9, 37];
   const title = 'PORTFOLIO';
   const color = '#f7f4ee';
   const turnDuration = 3200;
   const background = '#161616';
-  const prismDuration = 820;
-  const prismHold = 420;
-  const wipeDuration = 900;
+  const sceneDuration = 380;
+  const sequenceDuration = 1000;
+  const prismDuration = 66;
+  const wipeDuration = 84;
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', '#ff8bcc', '#ffc3a5', '#f9f7dd', '#75f5e3'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
   const mix = (from, to, fraction) => from + (to - from) * fraction;
   const ease = value => value * value * (3 - 2 * value);
-  const random = seed => {
-    const wave = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-    return wave - Math.floor(wave);
-  };
-
   let density = 1;
   let width = 0;
   let height = 0;
@@ -61,102 +72,67 @@
       y: originY + Math.floor(index / columns) * spacing,
     }));
 
-    // Each route uses adjacent grid squares so the light follows the same grid.
-    fibers = Array.from({ length: 5 }, (_, index) => {
-      const across = index % 2 === 0;
-      const steps = across ? columns : rows;
-      const lanes = across ? rows : columns;
-      let lane = Math.round((index + 1) * (lanes - 1) / 6);
-      const direction = index < 2 ? 1 : -1;
-      const nodes = [];
-      for (let step = 0; step < steps; step++) {
-        const position = direction > 0 ? step : steps - 1 - step;
-        const point = lane => across ? points[lane * columns + position] : points[position * columns + lane];
-        nodes.push(point(lane));
-        if (step > 0 && step < steps - 1 && step % (3 + index % 3) === 0 && lanes > 1) {
-          const turn = random(index * 31 + step) < 0.5 ? -1 : 1;
-          lane += lane + turn < 0 || lane + turn >= lanes ? -turn : turn;
-          nodes.push(point(lane));
-        }
-      }
-      return { nodes, phase: index * 4.7, stepDuration: 310 + index * 38, tint: index % 2 ? '#adaaff' : '#a2f1ff' };
+    const center = { x: width / 2, y: height / 2 };
+    const leftColumn = Math.floor((columns - 1) / 2);
+    const rightColumn = Math.ceil((columns - 1) / 2);
+    const topRow = Math.floor((rows - 1) / 2);
+    const bottomRow = Math.ceil((rows - 1) / 2);
+    const row = index => points.slice(index * columns, (index + 1) * columns);
+    const column = index => Array.from({ length: rows }, (_, rowIndex) => points[rowIndex * columns + index]);
+    const routes = [
+      [...row(topRow).slice(0, leftColumn + 1), center, ...row(bottomRow).slice(leftColumn + 1)],
+      [...row(bottomRow).slice(0, rightColumn), center, ...row(topRow).slice(rightColumn)].reverse(),
+      [...column(leftColumn).slice(0, topRow + 1), center, ...column(rightColumn).slice(topRow + 1)],
+      [...column(rightColumn).slice(0, bottomRow), center, ...column(leftColumn).slice(bottomRow)].reverse(),
+    ];
+    fibers = routes.map((route, index) => {
+      const nodes = route.filter((point, step) => step === 0 ||
+        point.x !== route[step - 1].x || point.y !== route[step - 1].y);
+      return { nodes, phase: index * 4.7, stepDuration: 235 + index * 29, tint: index % 2 ? '#adaaff' : '#a2f1ff' };
     });
     layoutScenes();
-  }
-
-  function nearestEdge(anchor, index) {
-    const offset = (random(index + 500) - 0.5) * Math.min(96, width * 0.14);
-    const edges = [
-      { distance: anchor.y, x: anchor.x + offset, y: -16 },
-      { distance: height - anchor.y, x: anchor.x + offset, y: height + 16 },
-      { distance: anchor.x, x: -16, y: anchor.y + offset },
-      { distance: width - anchor.x, x: width + 16, y: anchor.y + offset },
-    ];
-    return edges.reduce((nearest, edge) => edge.distance < nearest.distance ? edge : nearest);
   }
 
   function layoutScenes() {
     context.font = font;
     const metrics = Array.from(title, letter => context.measureText(letter));
     const inkWidth = measure => measure.actualBoundingBoxLeft + measure.actualBoundingBoxRight;
-    const tallest = Math.max(...metrics.map(measure => measure.actualBoundingBoxAscent + measure.actualBoundingBoxDescent));
-    const gap = 8;
-
-    const layouts = [
-      [{ from: 0, to: 2, center: 0.345, baseline: 0.81 }, { from: 2, to: 4, center: 0.65, baseline: 0.405 }],
-      [{ from: 4, to: 6, center: 0.335, baseline: 0.41 }, { from: 6, to: 9, center: 0.66, baseline: 0.83 }],
-      [{ from: 0, to: 9, center: 0.5, baseline: 0.433 }],
-    ];
-    let offset = 0;
-    scenes = layouts.map((groups, sceneIndex) => {
-      const final = sceneIndex === 2;
-      const widths = groups.map(({ from, to }) =>
-        metrics.slice(from, to).reduce((sum, measure) => sum + inkWidth(measure), (to - from - 1) * gap)
-      );
-      const scale = Math.min(
-        width * (final ? 0.86 : 0.47) / Math.max(...widths),
-        height * (final ? 0.14 : 0.21) / tallest
-      );
-      const letters = groups.flatMap(({ from, to, center, baseline }, groupIndex) => {
-        let x = width * center - widths[groupIndex] * scale / 2;
-        return Array.from(title.slice(from, to), (letter, position) => {
-          const index = from + position;
-          const glyph = buildGlyph(letter, metrics[index], x, height * baseline, scale, !final);
-          x += (inkWidth(metrics[index]) + gap) * scale;
-
-          if (final) {
-            const arrival = 100 + position * 145;
-            return { ...glyph, arrival, traceEnd: arrival + mix(620, 970, random(index + 456)) };
-          }
-
-          const anchor = points.reduce((nearest, point) =>
-            Math.hypot(point.x - glyph.left, point.y - glyph.top) < Math.hypot(nearest.x - glyph.left, nearest.y - glyph.top)
-              ? point
-              : nearest
-          );
-          const start = 120 + random(index + 240) * 1080;
-          const arrival = start + mix(1750, 2300, random(index + 360));
-          const traceEnd = arrival + mix(520, 840, random(index + 456));
-          const brightenStart = traceEnd + mix(180, 360, random(index + 615));
-          return {
-            ...glyph, anchor, origin: nearestEdge(anchor, index),
-            start, arrival, traceEnd, brightenStart,
-            brightenEnd: brightenStart + mix(290, 470, random(index + 691)),
-            retractEnd: traceEnd + mix(1500, 1950, random(index + 780)),
-          };
-        });
-      });
-
-      if (final) return { letters, final, start: offset };
-      const prismStart = Math.max(...letters.map(letter => letter.brightenEnd));
-      const wipeStart = Math.max(
-        prismStart + prismDuration + prismHold,
-        ...letters.map(letter => letter.retractEnd)
-      );
-      const start = offset;
-      offset += wipeStart + wipeDuration;
-      return { letters, final, start, prismStart, wipeStart, end: offset };
+    const horizontalScale = width / referenceWidth;
+    const verticalScale = height / referenceHeight;
+    const scale = Math.min(1, horizontalScale, verticalScale);
+    const incoming = referenceLetters.map(({ x, baseline, origin, target }, index) => {
+      const left = x * horizontalScale;
+      const bottom = baseline * verticalScale;
+      const anchor = { x: left + (target[0] - x) * scale, y: bottom + (target[1] - baseline) * scale };
+      const start = arrivalDelays[index];
+      const arrival = start + 74;
+      const traceEnd = arrival + 54 + index % 3 * 8;
+      return {
+        ...buildGlyph(title[index], metrics[index], left, bottom, scale, true),
+        anchor, origin: {
+          x: origin[0] * horizontalScale,
+          y: origin[1] === target[1] ? anchor.y : origin[1] * verticalScale,
+        },
+        start, arrival, traceEnd, retractEnd: traceEnd + 100,
+      };
     });
+
+    const gap = 12;
+    const titleWidth = metrics.reduce((sum, metric) => sum + inkWidth(metric), (title.length - 1) * gap);
+    const finalScale = Math.min(1, width * 0.77 / titleWidth, height * 0.72 / referenceHeight);
+    let x = (width - titleWidth * finalScale) / 2;
+    const finalLetters = Array.from(title, (letter, index) => {
+      const glyph = buildGlyph(letter, metrics[index], x, height * 0.433, finalScale, false);
+      x += (inkWidth(metrics[index]) + gap) * finalScale;
+      return { ...glyph, arrival: index * 16, traceEnd: 112 + index * 16 };
+    });
+
+    scenes = [incoming.slice(0, 4), incoming.slice(4)].map((letters, index) => ({
+      letters, start: index * sceneDuration, end: (index + 1) * sceneDuration,
+      prismStart: Math.max(...letters.map(letter => letter.traceEnd)),
+      wipeStart: sceneDuration - wipeDuration,
+    }));
+    scenes.push({ letters: finalLetters, final: true, start: sceneDuration * 2 });
   }
 
   function buildGlyph(letter, metrics, x, baseline, scale, prismEnabled) {
@@ -179,31 +155,8 @@
     ink.fillStyle = '#fff';
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
-    let trace = bitmap;
     let prism;
     if (prismEnabled) {
-      trace = document.createElement('canvas');
-      trace.width = bitmapWidth;
-      trace.height = bitmapHeight;
-      const hatch = trace.getContext('2d');
-      hatch.setTransform(density, 0, 0, density, 0, 0);
-      hatch.fillStyle = color;
-      hatch.strokeStyle = color;
-      hatch.globalAlpha = 0.12;
-      hatch.fillRect(0, 0, renderWidth, renderHeight);
-      hatch.globalAlpha = 0.23;
-      hatch.lineWidth = Math.max(0.65, glyphHeight * 0.018);
-      const stripeGap = Math.max(2, glyphHeight * 0.062);
-      hatch.beginPath();
-      for (let stripe = -renderHeight; stripe < renderWidth; stripe += stripeGap) {
-        hatch.moveTo(stripe, renderHeight);
-        hatch.lineTo(stripe + renderHeight, 0);
-      }
-      hatch.stroke();
-      hatch.globalAlpha = 1;
-      hatch.globalCompositeOperation = 'destination-in';
-      hatch.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
-
       prism = document.createElement('canvas');
       prism.width = bitmapWidth;
       prism.height = bitmapHeight;
@@ -227,7 +180,7 @@
     brush.setTransform(density, 0, 0, density, 0, 0);
     brush.lineCap = 'round';
     brush.lineJoin = 'round';
-    brush.lineWidth = Math.max(1, glyphHeight * 0.24);
+    brush.lineWidth = Math.max(1, glyphHeight * 0.30);
 
     const strokes = penGuides[letter].map(path => {
       const vertices = path.map(([x, y]) => ({
@@ -242,7 +195,7 @@
     const penLift = glyphHeight * 0.1;
     const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
     return {
-      bitmap, trace, prism, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
+      bitmap, prism, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
       left: x, top: y,
     };
   }
@@ -292,17 +245,12 @@
     context.globalAlpha = 0.76;
     line(mix(origin.x, anchor.x, tail), mix(origin.y, anchor.y, tail),
       mix(origin.x, anchor.x, head), mix(origin.y, anchor.y, head));
-    const hit = clamp((time - letter.arrival) / 230);
-    if (head === 1 && hit < 1) {
-      context.globalAlpha = 1 - hit;
-      square(anchor.x, anchor.y, mix(4, 2, hit));
-    }
   }
 
   function maskedGlyph(letter, progress) {
-    if (progress === 1) return letter.trace;
+    if (progress === 1) return letter.bitmap;
 
-    const { brush, mask, trace, renderWidth, renderHeight } = letter;
+    const { brush, mask, bitmap, renderWidth, renderHeight } = letter;
     brush.globalCompositeOperation = 'source-over';
     brush.clearRect(0, 0, renderWidth, renderHeight);
     let remaining = letter.travel * progress;
@@ -325,7 +273,7 @@
       remaining -= length + letter.penLift;
     }
     brush.globalCompositeOperation = 'source-in';
-    brush.drawImage(trace, 0, 0, renderWidth, renderHeight);
+    brush.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
     return mask;
   }
 
@@ -340,17 +288,8 @@
       if (progress === 0) continue;
       const x = letter.left - letter.pad;
       const y = letter.top - letter.pad;
-      const brightness = scene.final ? 0 : ease(clamp(
-        (time - letter.brightenStart) / (letter.brightenEnd - letter.brightenStart)
-      ));
-      if (brightness < 1) {
-        context.globalAlpha = 1 - brightness;
-        context.drawImage(maskedGlyph(letter, progress), x, y, letter.renderWidth, letter.renderHeight);
-      }
-      if (brightness > 0) {
-        context.globalAlpha = brightness;
-        context.drawImage(letter.bitmap, x, y, letter.renderWidth, letter.renderHeight);
-      }
+      context.globalAlpha = 1;
+      context.drawImage(maskedGlyph(letter, progress), x, y, letter.renderWidth, letter.renderHeight);
       if (prism > 0) {
         context.globalAlpha = prism;
         context.drawImage(letter.prism, x, y, letter.renderWidth, letter.renderHeight);
@@ -417,7 +356,7 @@
     if (!width || !height) return;
     const reduced = motion.matches;
     const idle = revealStart === undefined;
-    const elapsed = idle ? 0 : reduced ? Infinity : time - revealStart;
+    const elapsed = idle ? 0 : reduced ? sequenceDuration : Math.min(time - revealStart, sequenceDuration);
     const scene = scenes.find(({ end }) => elapsed < end) ?? scenes[2];
     const sceneTime = elapsed - scene.start;
 
