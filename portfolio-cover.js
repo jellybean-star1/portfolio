@@ -15,14 +15,14 @@
   const title = 'PORTFOLIO';
   // Each letter is placed as [column, row, width in cells, height in cells].
   const wideLayout = [
-    [3, 3, 5, 7], [5, 12, 3, 3], [12, 8, 3, 4],
-    [14, 15, 4, 4], [24, 6, 3, 4], [26, 12, 4, 5],
-    [31, 2, 2, 4], [34, 9, 1, 3], [36, 15, 3, 3],
+    [1, 1, 3, 4], [2, 6, 2, 1], [6, 4, 2, 2],
+    [7, 7, 2, 2], [12, 3, 2, 2], [13, 6, 2, 3],
+    [15, 1, 2, 2], [17, 4, 1, 2], [18, 7, 1, 2],
   ];
   const narrowLayout = [
-    [1, 4, 5, 5], [9, 6, 4, 3], [17, 4, 4, 4],
-    [2, 12, 4, 4], [9, 10, 4, 4], [17, 13, 5, 5],
-    [2, 20, 3, 4], [9, 22, 1, 3], [17, 21, 4, 4],
+    [0, 3, 2, 4], [3, 5, 1, 2], [5, 3, 2, 3],
+    [0, 9, 2, 3], [3, 8, 1, 2], [5, 10, 2, 3],
+    [0, 15, 1, 3], [3, 16, 1, 2], [5, 16, 2, 3],
   ];
   const color = '#f7f4ee';
   const spinStart = 1250;
@@ -46,31 +46,33 @@
   let segments = [];
 
   function buildGrid() {
-    const narrow = width <= 600;
-    const columns = narrow ? 24 : 40;
-    const rows = narrow ? 28 : 25;
+    const spacing = Math.min(72, Math.max(36, width * 0.05));
+    const columns = Math.max(1, Math.floor(width / spacing + 1e-6));
+    const rows = Math.max(1, Math.floor(height / spacing + 1e-6));
+    const narrow = columns < 20;
     const layout = narrow ? narrowLayout : wideLayout;
-    const stepX = width / columns;
-    const stepY = height / rows;
-    const cellSize = Math.min(stepX, stepY);
+    const designColumns = narrow ? 8 : 20;
+    const designRows = narrow ? 20 : 12;
+    const originX = (width - (columns - 1) * spacing) / 2;
+    const originY = (height - (rows - 1) * spacing) / 2;
 
     points = Array.from({ length: columns * rows }, (_, index) => ({
-      x: (index % columns + 0.5) * stepX,
-      y: (Math.floor(index / columns) + 0.5) * stepY,
-      twinkle: random(index + 90) < 0.12,
+      x: originX + (index % columns) * spacing,
+      y: originY + Math.floor(index / columns) * spacing,
+      twinkle: random(index + 90) < 0.08,
       phase: random(index + 300),
-      period: mix(850, 1700, random(index + 520)),
+      period: mix(4800, 7200, random(index + 520)),
       connectionTime: Infinity,
     }));
     segments = [];
 
     for (const [index, letter] of Array.from(title).entries()) {
       const [left, top, letterWidth, letterHeight] = layout[index];
-      const weight = Math.max(2, Math.min(16, cellSize * (0.16 + letterHeight * 0.027)));
+      const weight = Math.max(2, Math.min(16, spacing * (0.1 + letterHeight * 0.026)));
       for (const path of glyphs[letter]) {
         const vertices = path.map(([x, y]) => {
-          const column = left + Math.round(x * letterWidth / 5);
-          const row = top + Math.round(y * letterHeight / 8);
+          const column = Math.round((left + x * letterWidth / 5) * (columns - 1) / (designColumns - 1));
+          const row = Math.round((top + y * letterHeight / 8) * (rows - 1) / (designRows - 1));
           return points[row * columns + column];
         });
         for (let step = 1; step < vertices.length; step++) {
@@ -138,7 +140,7 @@
     context.clearRect(0, 0, width, height);
     context.fillStyle = color;
     context.strokeStyle = color;
-    context.globalAlpha = 0.39;
+    context.globalAlpha = 0.58;
     context.beginPath();
     for (const { x, y } of points) {
       context.rect(x - 0.65, y - 0.65, 1.3, 1.3);
@@ -148,10 +150,9 @@
     for (const point of points) {
       if (!point.twinkle || twinkleStrength === 0) continue;
       const phase = (time / point.period + point.phase) % 1;
-      const blink = Math.max(0, 1 - Math.abs(phase - 0.5) * 6) * twinkleStrength;
-      if (blink === 0) continue;
-      context.globalAlpha = blink * 0.65;
-      square(point.x, point.y, mix(1.3, 3.4, blink));
+      const pulse = (0.5 - 0.5 * Math.cos(phase * 2 * Math.PI)) * twinkleStrength;
+      context.globalAlpha = pulse * 0.4;
+      square(point.x, point.y, mix(1.3, 2.1, pulse));
     }
 
     context.lineCap = 'square';
