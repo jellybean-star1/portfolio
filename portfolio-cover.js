@@ -66,7 +66,6 @@
   let hovering = false;
   let revealStart;
   let inView = false;
-  let points = [];
   let fibers = [];
   let fiberSpeed = 0;
   let fiberCycle = 0;
@@ -81,7 +80,7 @@
     const originX = (width - (columns - 1) * spacing) / 2;
     const originY = (height - (rows - 1) * spacing) / 2;
 
-    points = Array.from({ length: columns * rows }, (_, index) => ({
+    const points = Array.from({ length: columns * rows }, (_, index) => ({
       x: originX + (index % columns) * spacing,
       y: originY + Math.floor(index / columns) * spacing,
     }));
@@ -150,18 +149,22 @@
     });
 
     const gap = 12;
-    const wordGap = 54;
-    const titleWidth = metrics.reduce((sum, metric) => sum + inkWidth(metric), (characters.length - 2) * gap + wordGap);
-    const finalScale = Math.min(1, width * 0.82 / titleWidth, height * 0.72 / referenceHeight);
-    const titleLeft = (width - titleWidth * finalScale) / 2;
+    const wordWidth = word => word.reduce((sum, metric) => sum + inkWidth(metric), (word.length - 1) * gap);
+    const startWidth = wordWidth(metrics.slice(0, wordBreak));
+    const pointWidth = wordWidth(metrics.slice(wordBreak));
+    const pairedWidth = 2 * Math.max(startWidth, pointWidth);
+    const centerClearance = Math.min(16, width * 0.035);
+    const finalScale = Math.min(1, (width * 0.82 - 2 * centerClearance) / pairedWidth, height * 0.72 / referenceHeight);
+    const wordGap = Math.abs(startWidth - pointWidth) * finalScale + 2 * centerClearance;
+    const titleLeft = (width - pairedWidth * finalScale - 2 * centerClearance) / 2;
     const ascent = Math.max(...metrics.map(metric => metric.actualBoundingBoxAscent));
     const descent = Math.max(...metrics.map(metric => metric.actualBoundingBoxDescent));
     const baseline = (height + (ascent - descent) * finalScale) / 2;
     let x = titleLeft;
     const finalLetters = Array.from(characters, (letter, index) => {
       const glyph = buildGlyph(letter, metrics[index], x, baseline, finalScale);
-      const followingGap = index === wordBreak - 1 ? wordGap : gap;
-      x += (inkWidth(metrics[index]) + followingGap) * finalScale;
+      const followingGap = index === wordBreak - 1 ? wordGap : gap * finalScale;
+      x += inkWidth(metrics[index]) * finalScale + followingGap;
       const arrival = index * finalLetterInterval;
       return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
     });
@@ -388,15 +391,7 @@
   }
 
   function drawScene(scene, time, sceneTime, zoom = 1) {
-    context.fillStyle = color;
     context.strokeStyle = color;
-    context.globalAlpha = 0.58;
-    context.beginPath();
-    for (const { x, y } of points) {
-      context.rect(x - 0.65, y - 0.65, 1.3, 1.3);
-    }
-    context.fill();
-
     if (!motion.matches) drawFibers(time, zoom);
     if (scene) drawLetters(scene, sceneTime, zoom);
   }
@@ -429,6 +424,7 @@
       drawCloseup(scene, time, sceneTime);
     } else {
       drawScene(scene, time, sceneTime);
+      drawCenter(width / 2, height / 2, time);
     }
     context.restore();
   }
@@ -437,13 +433,11 @@
     if (!width || !height) return;
     context.clearRect(0, 0, width, height);
     const reduced = motion.matches;
+    const locked = revealStart === undefined && hovering;
+    if (!locked && !reduced) rotation = (rotation + delta / turnDuration * Math.PI * 2) % (Math.PI * 2);
     if (revealStart === undefined) {
-      if (!hovering && !reduced) rotation = (rotation + delta / turnDuration * Math.PI * 2) % (Math.PI * 2);
-      lockAmount = mix(lockAmount, Number(hovering), reduced ? 1 : 1 - Math.exp(-delta / 70));
+      lockAmount = mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70));
       drawPanel(null, time);
-      context.save();
-      drawCenter(width / 2, height / 2, time);
-      context.restore();
       return;
     }
 
@@ -496,6 +490,7 @@
   trigger.addEventListener('click', () => {
     if (revealStart !== undefined) return;
     revealStart = performance.now();
+    lockAmount = 0;
     trigger.hidden = true;
     draw(revealStart);
   });

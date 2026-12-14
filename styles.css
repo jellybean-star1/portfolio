@@ -40,7 +40,7 @@ body {
   position: relative;
   isolation: isolate;
   justify-items: center;
-  background: radial-gradient(circle, #f7f4ee66 0.8px, transparent 1px) center / clamp(36px, 5vw, 72px) clamp(36px, 5vw, 72px) #161616;
+  background: #161616;
   color: #f7f4ee;
 }
 
@@ -49,10 +49,6 @@ body {
   font-size: min(12vw, 268px);
   font-weight: 500;
   letter-spacing: 0.12em;
-}
-
-.portfolio-cover[data-animated] {
-  background-image: none;
 }
 
 .portfolio-cover[data-animated] .portfolio-cover-title {
