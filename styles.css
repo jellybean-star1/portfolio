@@ -6,6 +6,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Alexandria";
+  src: url("./assets/fonts/alexandria-latin-light.woff2") format("woff2");
+  font-weight: 100 200;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* 1. 기본 바탕 및 파스텔·발레코어 컬러 변수 */
 :root {
   --bg-cream: #fff9fb;
@@ -52,6 +60,7 @@ body {
 }
 
 .portfolio-cover-heading {
+  font-weight: 200;
   background: linear-gradient(105deg, #ff9ed9, #ffe58a, #aaf9d1, #92e9ff, #b4a5ff, #ffafd9);
   background-clip: text;
   color: transparent;
@@ -61,6 +70,7 @@ body {
   display: block;
   margin-top: 12px;
   font-size: min(46px, 7.5vw);
+  font-weight: 100;
 }
 
 .portfolio-cover[data-animated] .portfolio-cover-title {

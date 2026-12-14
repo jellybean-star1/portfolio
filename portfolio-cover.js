@@ -22,7 +22,10 @@
     N: [[[0.1, 10], [0.78, 9.15], [0.78, 0.75], [9.2, 9.25], [9.2, 0]]],
   };
   const fontFamily = 'Alexandria, sans-serif';
-  const font = `500 268px ${fontFamily}`;
+  const referenceFontSize = 268;
+  const closeupFont = `500 ${referenceFontSize}px ${fontFamily}`;
+  const titleFont = `200 ${referenceFontSize}px ${fontFamily}`;
+  const subtitleFont = size => `100 ${size}px ${fontFamily}`;
   const referenceWidth = 1440;
   const referenceHeight = 900;
   const referenceLetters = [
@@ -136,7 +139,7 @@
   }
 
   function layoutScenes(grid) {
-    context.font = font;
+    context.font = closeupFont;
     const metrics = Array.from(characters, letter => context.measureText(letter));
     const inkWidth = measure => measure.actualBoundingBoxLeft + measure.actualBoundingBoxRight;
     const horizontalScale = width / referenceWidth;
@@ -155,7 +158,7 @@
       });
     });
     const incoming = referenceLetters.map(({ baseline, origin, axis }, index) => {
-      const glyph = buildGlyph(characters[index], metrics[index], positions[index], baseline * verticalScale, scale);
+      const glyph = buildGlyph(characters[index], metrics[index], positions[index], baseline * verticalScale, scale, closeupFont);
       const [first] = glyph.strokes[0].vertices;
       const anchor = { x: glyph.left - glyph.pad + first.x, y: glyph.top - glyph.pad + first.y };
       const start = lineStarts[index % lineStarts.length];
@@ -172,11 +175,13 @@
       };
     });
 
+    context.font = titleFont;
     const titleMetrics = context.measureText(title);
-    context.font = `500 ${subtitleSize}px ${fontFamily}`;
+    const titleGlyphMetrics = Array.from(characters, letter => context.measureText(letter));
+    context.font = subtitleFont(subtitleSize);
     const subtitleMetrics = context.measureText(subtitle);
-    const displayScale = Math.min(1, width * 0.88 / Math.max(inkWidth(titleMetrics) * titleSize / 268, inkWidth(subtitleMetrics)));
-    const finalScale = titleSize / 268 * displayScale;
+    const displayScale = Math.min(1, width * 0.88 / Math.max(inkWidth(titleMetrics) * titleSize / referenceFontSize, inkWidth(subtitleMetrics)));
+    const finalScale = titleSize / referenceFontSize * displayScale;
     const titleOrigin = (width + (titleMetrics.actualBoundingBoxLeft - titleMetrics.actualBoundingBoxRight) * finalScale) / 2;
     const baseline = height * (195 / referenceHeight);
     const prism = {
@@ -185,12 +190,13 @@
       top: baseline - titleMetrics.actualBoundingBoxAscent * finalScale,
       bottom: baseline,
     };
-    context.font = font;
+    context.font = titleFont;
     const finalLetters = Array.from(characters, (letter, index) => {
       const titleIndex = index < wordBreak ? index : index + 1;
       const prefixWidth = context.measureText(title.slice(0, titleIndex + 1)).width;
-      const x = titleOrigin + (prefixWidth - metrics[index].width - metrics[index].actualBoundingBoxLeft) * finalScale;
-      const glyph = buildGlyph(letter, metrics[index], x, baseline, finalScale, prism);
+      const metric = titleGlyphMetrics[index];
+      const x = titleOrigin + (prefixWidth - metric.width - metric.actualBoundingBoxLeft) * finalScale;
+      const glyph = buildGlyph(letter, metric, x, baseline, finalScale, titleFont, prism);
       const arrival = index * finalLetterInterval;
       return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
     });
@@ -202,7 +208,7 @@
     scenes.push({
       letters: finalLetters,
       final: true,
-      subtitleFont: `500 ${subtitleSize * displayScale}px ${fontFamily}`,
+      subtitleFont: subtitleFont(subtitleSize * displayScale),
       subtitleX: (width + (subtitleMetrics.actualBoundingBoxLeft - subtitleMetrics.actualBoundingBoxRight) * displayScale) / 2,
       subtitleBaseline: baseline + 62 * displayScale,
     });
@@ -241,7 +247,7 @@
     };
   }
 
-  function buildGlyph(letter, metrics, x, baseline, scale, prism) {
+  function buildGlyph(letter, metrics, x, baseline, scale, glyphFont, prism) {
     const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
     const glyphWidth = inkWidth * scale;
@@ -257,7 +263,7 @@
     bitmap.height = bitmapHeight;
     const ink = bitmap.getContext('2d');
     ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
-    ink.font = font;
+    ink.font = glyphFont;
     if (prism) {
       const gradient = ink.createLinearGradient(
         (prism.left - x) / scale, (prism.top - y) / scale,
@@ -586,5 +592,9 @@
     }).observe(cover);
   }
 
-  document.fonts.load(font, title + subtitle).then(start, start);
+  Promise.allSettled([
+    document.fonts.load(closeupFont, title),
+    document.fonts.load(titleFont, title),
+    document.fonts.load(subtitleFont(subtitleSize), subtitle),
+  ]).then(start);
 })();
