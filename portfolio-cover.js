@@ -42,7 +42,9 @@
   const playbackDuration = 3000;
   const prismDuration = 66;
   const wipeDuration = 84;
-  const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', '#ff8bcc', '#ffc3a5', '#f9f7dd', '#75f5e3'];
+  const prismPink = '#ff8bcc';
+  const prismYellow = '#f9f7dd';
+  const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', prismPink, '#ffc3a5', prismYellow, '#75f5e3'];
   const fiberColors = ['#a2f1ff', '#adaaff'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -182,7 +184,9 @@
       const start = (fiberFill.left - x) / scale;
       const gradient = ink.createLinearGradient(start, 0, start + fiberFill.width, 0);
       gradient.addColorStop(0, fiberColors[0]);
-      gradient.addColorStop(0.5, fiberColors[1]);
+      gradient.addColorStop(0.28, fiberColors[1]);
+      gradient.addColorStop(0.52, prismPink);
+      gradient.addColorStop(0.76, prismYellow);
       gradient.addColorStop(1, fiberColors[0]);
       ink.fillStyle = gradient;
     }
