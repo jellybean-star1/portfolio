@@ -9,7 +9,7 @@
 @font-face {
   font-family: "Alexandria";
   src: url("./assets/fonts/alexandria-latin-light.woff2") format("woff2");
-  font-weight: 100 200;
+  font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
@@ -60,7 +60,6 @@ body {
 }
 
 .portfolio-cover-heading {
-  font-weight: 200;
   color: #fff;
 }
 
@@ -68,7 +67,7 @@ body {
   display: block;
   margin-top: 12px;
   font-size: min(46px, 7.5vw);
-  font-weight: 100;
+  font-weight: 300;
 }
 
 .portfolio-cover[data-animated] .portfolio-cover-title {

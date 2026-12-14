@@ -23,9 +23,8 @@
   };
   const fontFamily = 'Alexandria, sans-serif';
   const referenceFontSize = 268;
-  const closeupFont = `500 ${referenceFontSize}px ${fontFamily}`;
-  const titleFont = `200 ${referenceFontSize}px ${fontFamily}`;
-  const subtitleFont = size => `100 ${size}px ${fontFamily}`;
+  const titleFont = `500 ${referenceFontSize}px ${fontFamily}`;
+  const subtitleFont = size => `300 ${size}px ${fontFamily}`;
   const referenceWidth = 1440;
   const referenceHeight = 900;
   const referenceLetters = [
@@ -77,6 +76,7 @@
   let revealStart;
   let inView = false;
   let fibers = [];
+  let fiberStart = 0;
   let fiberSpeed = 0;
   let fiberCycle = 0;
   let fiberTrail = 0;
@@ -98,26 +98,19 @@
     const center = { x: width / 2, y: height / 2 };
     fibers = Array.from({ length: 4 }, (_, index) => {
       const horizontal = index < 2;
+      const forward = index % 2 === 0;
       const steps = horizontal ? columns : rows;
       const lanes = horizontal ? rows : columns;
-      const half = Math.floor((steps - 1) / 2);
-      const exit = Math.ceil((steps - 1) / 2);
-      const startLane = Math.round((lanes - 1) * (index % 2 === 0 ? 0.25 : 0.68));
-      const endLane = Math.round((lanes - 1) * (index % 2 === 0 ? 0.78 : 0.37));
-      const track = lane => Array.from({ length: steps }, (_, step) =>
+      const lane = Math.round((lanes - 1) * (forward ? 0.73 : 0.28));
+      const track = Array.from({ length: steps }, (_, step) =>
         points[horizontal ? lane * columns + step : step * columns + lane]
       );
-      const entryTrack = track(startLane).slice(0, half + 1);
-      const exitTrack = track(endLane).slice(exit);
-      const entryPoint = entryTrack.at(-1);
-      const exitPoint = exitTrack[0];
-      const entryBend = horizontal ? { x: entryPoint.x, y: center.y } : { x: center.x, y: entryPoint.y };
-      const exitBend = horizontal ? { x: exitPoint.x, y: center.y } : { x: center.x, y: exitPoint.y };
-      const route = [...entryTrack, entryBend, center, exitBend, ...exitTrack];
-      if (index % 2 !== 0) route.reverse();
-      const nodes = measureRoute(route);
-      const centerDistance = nodes.find(point => point.x === center.x && point.y === center.y).distance;
-      return { nodes, centerDistance, length: nodes.at(-1).distance, tint: fiberColors[index % 2] };
+      const exitTrack = forward ? track.slice(Math.floor(steps / 2)) : track.slice(0, Math.ceil(steps / 2)).reverse();
+      const first = exitTrack[0];
+      const bend = horizontal ? { x: center.x, y: first.y } : { x: first.x, y: center.y };
+      const edge = horizontal ? { x: forward ? width : 0, y: first.y } : { x: first.x, y: forward ? height : 0 };
+      const nodes = measureRoute([center, bend, ...exitTrack, edge]);
+      return { nodes, length: nodes.at(-1).distance, tint: fiberColors[index % 2] };
     });
     // Keep the pace of the regular grid steps, including through longer bends.
     fiberSpeed = spacing / 278;
@@ -139,7 +132,7 @@
   }
 
   function layoutScenes(grid) {
-    context.font = closeupFont;
+    context.font = titleFont;
     const metrics = Array.from(characters, letter => context.measureText(letter));
     const inkWidth = measure => measure.actualBoundingBoxLeft + measure.actualBoundingBoxRight;
     const horizontalScale = width / referenceWidth;
@@ -158,7 +151,7 @@
       });
     });
     const incoming = referenceLetters.map(({ baseline, origin, axis }, index) => {
-      const glyph = buildGlyph(characters[index], metrics[index], positions[index], baseline * verticalScale, scale, closeupFont);
+      const glyph = buildGlyph(characters[index], metrics[index], positions[index], baseline * verticalScale, scale);
       const [first] = glyph.strokes[0].vertices;
       const anchor = { x: glyph.left - glyph.pad + first.x, y: glyph.top - glyph.pad + first.y };
       const start = lineStarts[index % lineStarts.length];
@@ -177,7 +170,6 @@
 
     context.font = titleFont;
     const titleMetrics = context.measureText(title);
-    const titleGlyphMetrics = Array.from(characters, letter => context.measureText(letter));
     context.font = subtitleFont(subtitleSize);
     const subtitleMetrics = context.measureText(subtitle);
     const displayScale = Math.min(1, width * 0.88 / Math.max(inkWidth(titleMetrics) * titleSize / referenceFontSize, inkWidth(subtitleMetrics)));
@@ -188,9 +180,9 @@
     const finalLetters = Array.from(characters, (letter, index) => {
       const titleIndex = index < wordBreak ? index : index + 1;
       const prefixWidth = context.measureText(title.slice(0, titleIndex + 1)).width;
-      const metric = titleGlyphMetrics[index];
+      const metric = metrics[index];
       const x = titleOrigin + (prefixWidth - metric.width - metric.actualBoundingBoxLeft) * finalScale;
-      const glyph = buildGlyph(letter, metric, x, baseline, finalScale, titleFont);
+      const glyph = buildGlyph(letter, metric, x, baseline, finalScale);
       const arrival = index * finalLetterInterval;
       return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
     });
@@ -217,7 +209,7 @@
     const centerY = (top + bottom) / 2;
     const startX = first.left + first.inkWidth / 2;
     const { points, columns, rows, originY, spacing, center } = grid;
-    // Follow a grid row just outside the lettering, then turn toward the center.
+    // Carry the pulse from the center along a grid row just outside the lettering.
     const lane = direction === 1 ? Math.floor((top - 8 - originY) / spacing)
       : Math.ceil((bottom + 8 - originY) / spacing);
     const row = Math.max(0, Math.min(rows - 1, lane));
@@ -225,12 +217,12 @@
     const laneY = rowPoints[0].y;
     const laneFit = height * 0.46 / Math.abs(laneY - centerY);
     const startZoom = Math.min(3.8, width / (first.inkWidth * 1.22), height / (first.inkHeight * 1.24), laneFit);
-    const entry = direction === 1 ? rowPoints[0] : rowPoints.at(-1);
-    const exit = direction === 1 ? rowPoints.at(-1) : rowPoints[0];
-    const entryNodes = rowPoints.filter(point => direction * (point.x - center.x) <= 0);
-    if (direction === -1) entryNodes.reverse();
-    const nodes = measureRoute([...entryNodes, { x: center.x, y: laneY }, center, { x: exit.x, y: center.y }]);
-    const headStart = Math.max(0, direction * (startX - entry.x) - width * 0.34 / startZoom);
+    const exitTrack = rowPoints.filter(point => direction * (point.x - center.x) <= 0);
+    if (direction === 1) exitTrack.reverse();
+    const nodes = measureRoute([center, { x: center.x, y: laneY }, ...exitTrack, { x: direction === 1 ? 0 : width, y: laneY }]);
+    const distanceToView = direction * (center.x - startX) - width / (2 * startZoom);
+    const headStart = distanceToView > 0 ? Math.abs(laneY - center.y) + distanceToView
+      : Math.max(0, Math.abs(center.y - centerY) - height / (2 * startZoom));
     return {
       startX,
       endX: (left + right) / 2,
@@ -241,7 +233,7 @@
     };
   }
 
-  function buildGlyph(letter, metrics, x, baseline, scale, glyphFont) {
+  function buildGlyph(letter, metrics, x, baseline, scale) {
     const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
     const glyphWidth = inkWidth * scale;
@@ -257,7 +249,7 @@
     bitmap.height = bitmapHeight;
     const ink = bitmap.getContext('2d');
     ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
-    ink.font = glyphFont;
+    ink.font = titleFont;
     ink.fillStyle = '#fff';
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
@@ -405,11 +397,10 @@
   }
 
   function drawFibers(time, zoom) {
-    // A shared cycle spaces the center crossings apart even when routes differ in length.
-    for (const [index, { nodes, centerDistance, tint }] of fibers.entries()) {
-      const phase = (index + 0.5) * fiberCycle / fibers.length;
-      const startTime = phase - centerDistance / fiberSpeed;
-      const head = ((time - startTime + fiberCycle) % fiberCycle) * fiberSpeed;
+    // Stagger the pulses so each branch starts at the center in turn.
+    for (const [index, { nodes, tint }] of fibers.entries()) {
+      const phase = index * fiberCycle / fibers.length;
+      const head = ((time - fiberStart - phase + fiberCycle) % fiberCycle) * fiberSpeed;
       drawFiber(nodes, tint, head, zoom);
     }
   }
@@ -582,6 +573,7 @@
   });
 
   function start() {
+    fiberStart = performance.now();
     canvas.hidden = false;
     trigger.hidden = false;
     resize();
@@ -595,7 +587,6 @@
   }
 
   Promise.allSettled([
-    document.fonts.load(closeupFont, title),
     document.fonts.load(titleFont, title),
     document.fonts.load(subtitleFont(subtitleSize), subtitle),
   ]).then(start);
