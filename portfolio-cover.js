@@ -38,6 +38,7 @@
   const turnDuration = 3200;
   const sceneDuration = 380;
   const prismDuration = 36;
+  const stackDuration = 82;
   const slideDuration = 52;
   const slideStart = sceneDuration - slideDuration;
   const sequenceDuration = 1000;
@@ -140,6 +141,7 @@
           y: origin[1] === target[1] ? anchor.y : origin[1] * verticalScale,
         },
         start, arrival, traceEnd, retractEnd: traceEnd + 100,
+        stackDirection: baseline > referenceHeight / 2 ? -1 : 1,
       };
     });
 
@@ -195,6 +197,7 @@
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
     let prism;
+    let dots;
     if (!fiberFill) {
       prism = document.createElement('canvas');
       prism.width = bitmapWidth;
@@ -210,6 +213,22 @@
       tint.globalCompositeOperation = 'source-in';
       tint.fillStyle = gradient;
       tint.fillRect(0, 0, renderWidth, renderHeight);
+
+      dots = document.createElement('canvas');
+      dots.width = bitmapWidth;
+      dots.height = bitmapHeight;
+      const dotInk = dots.getContext('2d');
+      dotInk.setTransform(density, 0, 0, density, 0, 0);
+      const spacing = Math.max(4, 24 * scale);
+      const size = Math.max(1, 4 * scale);
+      dotInk.fillStyle = '#fff';
+      for (let dotY = pad + size / 2; dotY < renderHeight - pad; dotY += spacing) {
+        for (let dotX = pad + size / 2; dotX < renderWidth - pad; dotX += spacing) {
+          dotInk.fillRect(dotX - size / 2, dotY - size / 2, size, size);
+        }
+      }
+      dotInk.globalCompositeOperation = 'destination-in';
+      dotInk.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
     }
 
     const mask = document.createElement('canvas');
@@ -234,7 +253,7 @@
     const penLift = glyphHeight * 0.1;
     const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
     return {
-      bitmap, prism, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
+      bitmap, prism, dots, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
       left: x, top: y,
     };
   }
@@ -331,10 +350,31 @@
     return mask;
   }
 
+  function drawDotStack(letter, progress) {
+    const { dots, pad, left, top, renderWidth, renderHeight, stackDirection } = letter;
+    const x = left - pad;
+    const offset = (renderHeight - 2 * pad) * 0.94 * stackDirection;
+    for (let layer = 0; layer < 2; layer++) {
+      const reveal = clamp(progress * 2 - layer);
+      if (reveal === 0) break;
+      const y = top - pad + offset * (layer + 1);
+      const visibleHeight = renderHeight * reveal;
+      const rowStart = stackDirection < 0 ? renderHeight - visibleHeight : 0;
+      const sourceScale = dots.height / renderHeight;
+      context.globalAlpha = layer === 0 ? 0.86 : 0.73;
+      context.drawImage(dots, 0, rowStart * sourceScale, dots.width, visibleHeight * sourceScale,
+        x, y + rowStart, renderWidth, visibleHeight);
+    }
+  }
+
   function drawLetters(scene, time) {
     const prism = scene.final ? 0 : ease(clamp((time - scene.prismStart) / prismDuration));
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time);
+      const stack = clamp((time - scene.prismStart) / stackDuration);
+      if (stack > 0) {
+        for (const letter of scene.letters) drawDotStack(letter, stack);
+      }
     }
 
     for (const letter of scene.letters) {
