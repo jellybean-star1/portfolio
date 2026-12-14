@@ -38,14 +38,16 @@
   ];
   // The first pair in each word draws before its final three letters.
   const shotDuration = 1100;
-  const lineStarts = [0, 335, shotDuration, shotDuration + 360, shotDuration + 545];
+  const lineStarts = [0, 320, shotDuration, shotDuration + 230, shotDuration + 450];
+  const incomingLineDuration = 265;
+  const incomingStrokeDuration = 300;
   const title = 'START POINT';
   const wordBreak = title.indexOf(' ');
   const characters = title.replace(' ', '');
   const color = '#f7f4ee';
   const turnDuration = 3200;
   const slideStart = 2 * shotDuration;
-  const slideDuration = 156;
+  const slideDuration = 240;
   const sceneDuration = slideStart + slideDuration;
   const finalLetterInterval = 88;
   const finalStrokeDuration = 616;
@@ -135,8 +137,8 @@
       const [first] = glyph.strokes[0].vertices;
       const anchor = { x: glyph.left - glyph.pad + first.x, y: glyph.top - glyph.pad + first.y };
       const start = lineStarts[index % lineStarts.length];
-      const arrival = start + 175;
-      const traceEnd = arrival + 190;
+      const arrival = start + incomingLineDuration;
+      const traceEnd = arrival + incomingStrokeDuration;
       return {
         ...glyph,
         anchor,
@@ -148,22 +150,24 @@
       };
     });
 
-    const gap = 12;
-    const wordWidth = word => word.reduce((sum, metric) => sum + inkWidth(metric), (word.length - 1) * gap);
-    const startWidth = wordWidth(metrics.slice(0, wordBreak));
-    const pointWidth = wordWidth(metrics.slice(wordBreak));
-    const pairedWidth = 2 * Math.max(startWidth, pointWidth);
+    const words = [metrics.slice(0, wordBreak), metrics.slice(wordBreak)].map(word => ({
+      ink: word.reduce((sum, metric) => sum + inkWidth(metric), 0),
+      gaps: word.length - 1,
+    }));
+    // Equal word widths keep both the center gap and the outer margins symmetric.
+    const wordWidth = Math.max(...words.map(word => word.ink + word.gaps * 8));
+    const tracking = words.map(word => (wordWidth - word.ink) / word.gaps);
     const centerClearance = Math.min(16, width * 0.035);
-    const finalScale = Math.min(1, (width * 0.82 - 2 * centerClearance) / pairedWidth, height * 0.72 / referenceHeight);
-    const wordGap = Math.abs(startWidth - pointWidth) * finalScale + 2 * centerClearance;
-    const titleLeft = (width - pairedWidth * finalScale - 2 * centerClearance) / 2;
+    const finalScale = Math.min(1, (width * 0.82 - 2 * centerClearance) / (2 * wordWidth), height * 0.72 / referenceHeight);
+    const titleLeft = width / 2 - centerClearance - wordWidth * finalScale;
     const ascent = Math.max(...metrics.map(metric => metric.actualBoundingBoxAscent));
     const descent = Math.max(...metrics.map(metric => metric.actualBoundingBoxDescent));
     const baseline = (height + (ascent - descent) * finalScale) / 2;
     let x = titleLeft;
     const finalLetters = Array.from(characters, (letter, index) => {
       const glyph = buildGlyph(letter, metrics[index], x, baseline, finalScale);
-      const followingGap = index === wordBreak - 1 ? wordGap : gap * finalScale;
+      const wordIndex = index < wordBreak ? 0 : 1;
+      const followingGap = index === wordBreak - 1 ? 2 * centerClearance : tracking[wordIndex] * finalScale;
       x += inkWidth(metrics[index]) * finalScale + followingGap;
       const arrival = index * finalLetterInterval;
       return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
@@ -400,7 +404,7 @@
     const index = sceneTime < shotDuration ? 0 : 1;
     const shot = scene.shots[index];
     const shotTime = sceneTime - index * shotDuration;
-    const progress = ease(clamp((shotTime - 105) / (shotDuration - 105)));
+    const progress = ease(clamp(shotTime / shotDuration));
     const zoom = mix(shot.startZoom, shot.endZoom, progress);
     const x = mix(shot.startX, shot.endX, progress);
     context.save();
