@@ -6,15 +6,17 @@
   const cover = canvas.parentElement;
   const trigger = cover.querySelector('.portfolio-cover-trigger');
 
-  const glyphs = {
-    P: [[[0, 8], [0, 0], [4, 0], [5, 1], [5, 3], [4, 4], [0, 4]]],
-    O: [[[1, 0], [4, 0], [5, 2], [5, 6], [4, 8], [1, 8], [0, 6], [0, 2], [1, 0]]],
-    R: [[[0, 8], [0, 0], [4, 0], [5, 1], [5, 3], [4, 4], [0, 4]], [[2, 4], [5, 8]]],
-    T: [[[0, 0], [2.5, 0], [5, 0]], [[2.5, 0], [2.5, 8]]],
-    F: [[[5, 0], [0, 0], [0, 4], [0, 8]], [[0, 4], [4, 4]]],
-    L: [[[0, 0], [0, 8], [5, 8]]],
-    I: [[[2.5, 0], [2.5, 8]]],
+  // Pen guides uncover the corresponding Michroma glyph one stroke at a time.
+  const penGuides = {
+    P: [[[0.55, 10], [0.55, 0.55], [7.8, 0.55], [9.2, 0.9], [9.55, 1.9], [9.55, 4.2], [9.05, 5.25], [7.8, 5.6], [0.55, 5.6]]],
+    O: [[[2.6, 0.55], [7.4, 0.55], [8.9, 0.95], [9.45, 2.3], [9.45, 7.7], [8.9, 9.05], [7.4, 9.45], [2.6, 9.45], [1.1, 9.05], [0.55, 7.7], [0.55, 2.3], [1.1, 0.95], [2.6, 0.55]]],
+    R: [[[0.55, 10], [0.55, 0.55], [7.8, 0.55], [9.2, 0.9], [9.55, 1.9], [9.55, 4], [9.05, 5.05], [7.8, 5.4], [0.55, 5.4]], [[7, 5.4], [9.2, 10]]],
+    T: [[[0, 0.5], [10, 0.5]], [[5, 0.5], [5, 10]]],
+    F: [[[10, 0.5], [0.65, 0.5], [0.65, 10]], [[0.65, 4.95], [9.6, 4.95]]],
+    L: [[[0.67, 0], [0.67, 9.45], [10, 9.45]]],
+    I: [[[5, 0], [5, 10]]],
   };
+  const font = '100px Michroma, sans-serif';
   const title = 'PORTFOLIO';
   // Each letter is placed as [column, row, width in cells, height in cells].
   const wideLayout = [
@@ -29,7 +31,8 @@
   ];
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const revealDuration = 3200;
+  const revealDuration = 3600;
+  const retractDuration = 460;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -40,6 +43,7 @@
     return wave - Math.floor(wave);
   };
 
+  let density = 1;
   let width = 0;
   let height = 0;
   let frame;
@@ -93,29 +97,68 @@
         { x: width * edge, y: height + 16 },
         { x: -16, y: height * edge },
       ];
-      const strokes = glyphs[letter].map(path => {
-        const vertices = path.map(([x, y]) => ({
-          x: mix(left, right, x / 5),
-          y: mix(top, bottom, y / 8),
-        }));
-        const lengths = vertices.slice(1).map((vertex, i) =>
-          Math.hypot(vertex.x - vertices[i].x, vertex.y - vertices[i].y)
-        );
-        return { vertices, lengths, length: lengths.reduce((total, length) => total + length, 0) };
-      });
-      const penLift = strokes.length > 1 ? 14 : 0;
-      const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
       return {
-        strokes, travel, penLift, anchor, left, top, right, bottom,
+        anchor,
+        ...buildGlyph(letter, left, top, right, bottom),
         origin: origins[index % origins.length],
         start: 120 + random(index + 240) * 1150,
         approach: mix(460, 830, random(index + 360)),
         drawing: mix(510, 990, random(index + 456)),
-        weight: Math.max(2, Math.min(18, spacing * (0.1 + letterHeight * 0.029))),
         offsetX: 0,
         offsetY: 0,
       };
     });
+  }
+
+  function buildGlyph(letter, left, top, right, bottom) {
+    context.font = font;
+    const metrics = context.measureText(letter);
+    const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
+    const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+    const scale = Math.min((right - left) / inkWidth, (bottom - top) / inkHeight);
+    const glyphWidth = inkWidth * scale;
+    const glyphHeight = inkHeight * scale;
+    const pad = 2;
+    const bitmapWidth = Math.max(1, Math.ceil((glyphWidth + 2 * pad) * density));
+    const bitmapHeight = Math.max(1, Math.ceil((glyphHeight + 2 * pad) * density));
+    const renderWidth = bitmapWidth / density;
+    const renderHeight = bitmapHeight / density;
+    const bitmap = document.createElement('canvas');
+    bitmap.width = bitmapWidth;
+    bitmap.height = bitmapHeight;
+    const ink = bitmap.getContext('2d');
+    ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
+    ink.font = font;
+    ink.fillStyle = color;
+    ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
+
+    const mask = document.createElement('canvas');
+    mask.width = bitmapWidth;
+    mask.height = bitmapHeight;
+    const brush = mask.getContext('2d');
+    brush.setTransform(density, 0, 0, density, 0, 0);
+    brush.lineCap = 'round';
+    brush.lineJoin = 'round';
+    brush.lineWidth = Math.max(1, glyphHeight * 0.24);
+
+    const strokes = penGuides[letter].map(path => {
+      const vertices = path.map(([x, y]) => ({
+        x: pad + x / 10 * glyphWidth,
+        y: pad + y / 10 * glyphHeight,
+      }));
+      const lengths = vertices.slice(1).map((vertex, i) =>
+        Math.hypot(vertex.x - vertices[i].x, vertex.y - vertices[i].y)
+      );
+      return { vertices, lengths, length: lengths.reduce((total, length) => total + length, 0) };
+    });
+    const penLift = glyphHeight * 0.1;
+    const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
+    const x = (left + right - glyphWidth) / 2;
+    const y = (top + bottom - glyphHeight) / 2;
+    return {
+      bitmap, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
+      left: x, top: y, right: x + glyphWidth, bottom: y + glyphHeight,
+    };
   }
 
   function square(x, y, size) {
@@ -160,42 +203,51 @@
   }
 
   function drawApproach(letter, time) {
-    const progress = ease(clamp(time / letter.approach));
-    const opacity = 1 - ease(clamp((time - letter.approach) / 200));
-    if (time <= 0 || opacity === 0) return;
+    if (time <= 0) return;
+    const head = ease(clamp(time / letter.approach));
+    const tail = ease(clamp((time - letter.approach - letter.drawing) / retractDuration));
+    if (tail === 1) return;
 
     const { origin, anchor } = letter;
-    const tail = Math.max(0, progress - 0.5);
     context.lineWidth = 1;
-    context.globalAlpha = opacity * 0.76;
+    context.globalAlpha = 0.76;
     line(mix(origin.x, anchor.x, tail), mix(origin.y, anchor.y, tail),
-      mix(origin.x, anchor.x, progress), mix(origin.y, anchor.y, progress));
-    if (progress > 0.88) {
-      context.globalAlpha = opacity;
-      square(anchor.x, anchor.y, mix(2, 4, clamp((progress - 0.88) / 0.12)));
+      mix(origin.x, anchor.x, head), mix(origin.y, anchor.y, head));
+    const hit = clamp((time - letter.approach) / 230);
+    if (head === 1 && hit < 1) {
+      context.globalAlpha = 1 - hit;
+      square(anchor.x, anchor.y, mix(4, 2, hit));
     }
   }
 
-  function drawStrokes(letter, progress) {
+  function maskedGlyph(letter, progress) {
+    if (progress === 1) return letter.bitmap;
+
+    const { brush, mask, bitmap, renderWidth, renderHeight } = letter;
+    brush.globalCompositeOperation = 'source-over';
+    brush.clearRect(0, 0, renderWidth, renderHeight);
     let remaining = letter.travel * progress;
     for (const { vertices, lengths, length } of letter.strokes) {
       if (remaining <= 0) break;
 
-      context.beginPath();
-      context.moveTo(vertices[0].x, vertices[0].y);
+      brush.beginPath();
+      brush.moveTo(vertices[0].x, vertices[0].y);
       let distance = remaining;
       for (const [index, segment] of lengths.entries()) {
         if (!segment) continue;
         const from = vertices[index];
         const to = vertices[index + 1];
         const fraction = Math.min(1, distance / segment);
-        context.lineTo(mix(from.x, to.x, fraction), mix(from.y, to.y, fraction));
+        brush.lineTo(mix(from.x, to.x, fraction), mix(from.y, to.y, fraction));
         distance -= segment;
         if (distance <= 0) break;
       }
-      context.stroke();
+      brush.stroke();
       remaining -= length + letter.penLift;
     }
+    brush.globalCompositeOperation = 'source-in';
+    brush.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
+    return mask;
   }
 
   function drawLetters(revealTime, delta) {
@@ -223,14 +275,14 @@
       letter.offsetX = mix(letter.offsetX, targetX, follow);
       letter.offsetY = mix(letter.offsetY, targetY, follow);
 
-      context.save();
-      context.translate(letter.offsetX, letter.offsetY);
-      context.lineWidth = letter.weight;
-      context.lineCap = 'square';
-      context.lineJoin = 'miter';
-      context.globalAlpha = 0.98;
-      drawStrokes(letter, progress);
-      context.restore();
+      context.globalAlpha = 1;
+      context.drawImage(
+        maskedGlyph(letter, progress),
+        letter.left - letter.pad + letter.offsetX,
+        letter.top - letter.pad + letter.offsetY,
+        letter.renderWidth,
+        letter.renderHeight
+      );
     }
   }
 
@@ -272,7 +324,7 @@
 
   function resize() {
     ({ width, height } = canvas.getBoundingClientRect());
-    const density = Math.min(window.devicePixelRatio || 1, 2);
+    density = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     context.setTransform(density, 0, 0, density, 0, 0);
@@ -322,15 +374,19 @@
   });
   cover.addEventListener('pointerleave', () => { pointer = undefined; });
 
-  canvas.hidden = false;
-  trigger.hidden = false;
-  resize();
-  cover.dataset.animated = '';
-  new ResizeObserver(resize).observe(canvas);
-  motion.addEventListener('change', updateAnimation);
-  new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
+  function start() {
+    canvas.hidden = false;
+    trigger.hidden = false;
+    resize();
+    cover.dataset.animated = '';
+    new ResizeObserver(resize).observe(canvas);
+    motion.addEventListener('change', updateAnimation);
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      updateAnimation();
+    }).observe(cover);
     updateAnimation();
-  }).observe(cover);
-  updateAnimation();
+  }
+
+  document.fonts.load(font, title).then(start, start);
 })();
