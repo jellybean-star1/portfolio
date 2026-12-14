@@ -29,7 +29,7 @@
   ];
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const revealDuration = 2000;
+  const revealDuration = 3200;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -71,43 +71,51 @@
       phase: random(index + 300),
       period: mix(4200, 6500, random(index + 520)),
     }));
-    letters = [];
-    let segmentIndex = 0;
-
-    for (const [index, letter] of Array.from(title).entries()) {
-      const [left, top, letterWidth, letterHeight] = layout[index];
-      const weight = Math.max(2, Math.min(16, spacing * (0.1 + letterHeight * 0.026)));
-      const segments = [];
-      const verticesByPoint = new Map();
-      for (const path of glyphs[letter]) {
-        const vertices = path.map(([x, y]) => {
-          const column = Math.round((left + x * letterWidth / 5) * (columns - 1) / (designColumns - 1));
-          const row = Math.round((top + y * letterHeight / 8) * (rows - 1) / (designRows - 1));
-          return points[row * columns + column];
-        });
-        for (let step = 1; step < vertices.length; step++) {
-          const from = vertices[step - 1];
-          const to = vertices[step];
-          if (from === to) continue;
-          const start = random(segmentIndex++ + 200) * 1180;
-          verticesByPoint.set(from, Math.min(verticesByPoint.get(from) ?? Infinity, start));
-          verticesByPoint.set(to, Math.min(verticesByPoint.get(to) ?? Infinity, start + 600));
-          segments.push({ from, to, start });
-        }
-      }
-
-      if (!segments.length) continue;
-      const vertices = Array.from(verticesByPoint.keys());
-      letters.push({
-        segments, verticesByPoint, weight,
-        left: Math.min(...vertices.map(point => point.x)),
-        right: Math.max(...vertices.map(point => point.x)),
-        top: Math.min(...vertices.map(point => point.y)),
-        bottom: Math.max(...vertices.map(point => point.y)),
+    letters = Array.from(title, (letter, index) => {
+      const [column, row, letterWidth, letterHeight] = layout[index];
+      const cellWidth = (columns - 1) * spacing / (designColumns - 1);
+      const cellHeight = (rows - 1) * spacing / (designRows - 1);
+      const left = originX + column * cellWidth;
+      const top = originY + row * cellHeight;
+      const right = left + letterWidth * cellWidth;
+      const bottom = top + letterHeight * cellHeight;
+      const centerX = (left + right) / 2;
+      const centerY = (top + bottom) / 2;
+      const anchor = points.reduce((nearest, point) =>
+        Math.hypot(point.x - centerX, point.y - centerY) < Math.hypot(nearest.x - centerX, nearest.y - centerY)
+          ? point
+          : nearest
+      );
+      const edge = random(index + 500);
+      const origins = [
+        { x: width * edge, y: -16 },
+        { x: width + 16, y: height * edge },
+        { x: width * edge, y: height + 16 },
+        { x: -16, y: height * edge },
+      ];
+      const strokes = glyphs[letter].map(path => {
+        const vertices = path.map(([x, y]) => ({
+          x: mix(left, right, x / 5),
+          y: mix(top, bottom, y / 8),
+        }));
+        const lengths = vertices.slice(1).map((vertex, i) =>
+          Math.hypot(vertex.x - vertices[i].x, vertex.y - vertices[i].y)
+        );
+        return { vertices, lengths, length: lengths.reduce((total, length) => total + length, 0) };
+      });
+      const penLift = strokes.length > 1 ? 14 : 0;
+      const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
+      return {
+        strokes, travel, penLift, anchor, left, top, right, bottom,
+        origin: origins[index % origins.length],
+        start: 120 + random(index + 240) * 1150,
+        approach: mix(460, 830, random(index + 360)),
+        drawing: mix(510, 990, random(index + 456)),
+        weight: Math.max(2, Math.min(18, spacing * (0.1 + letterHeight * 0.029))),
         offsetX: 0,
         offsetY: 0,
-      });
-    }
+      };
+    });
   }
 
   function square(x, y, size) {
@@ -151,17 +159,58 @@
     }
   }
 
+  function drawApproach(letter, time) {
+    const progress = ease(clamp(time / letter.approach));
+    const opacity = 1 - ease(clamp((time - letter.approach) / 200));
+    if (time <= 0 || opacity === 0) return;
+
+    const { origin, anchor } = letter;
+    const tail = Math.max(0, progress - 0.5);
+    context.lineWidth = 1;
+    context.globalAlpha = opacity * 0.76;
+    line(mix(origin.x, anchor.x, tail), mix(origin.y, anchor.y, tail),
+      mix(origin.x, anchor.x, progress), mix(origin.y, anchor.y, progress));
+    if (progress > 0.88) {
+      context.globalAlpha = opacity;
+      square(anchor.x, anchor.y, mix(2, 4, clamp((progress - 0.88) / 0.12)));
+    }
+  }
+
+  function drawStrokes(letter, progress) {
+    let remaining = letter.travel * progress;
+    for (const { vertices, lengths, length } of letter.strokes) {
+      if (remaining <= 0) break;
+
+      context.beginPath();
+      context.moveTo(vertices[0].x, vertices[0].y);
+      let distance = remaining;
+      for (const [index, segment] of lengths.entries()) {
+        if (!segment) continue;
+        const from = vertices[index];
+        const to = vertices[index + 1];
+        const fraction = Math.min(1, distance / segment);
+        context.lineTo(mix(from.x, to.x, fraction), mix(from.y, to.y, fraction));
+        distance -= segment;
+        if (distance <= 0) break;
+      }
+      context.stroke();
+      remaining -= length + letter.penLift;
+    }
+  }
+
   function drawLetters(revealTime, delta) {
-    const formationTime = revealTime - 120;
-    if (formationTime <= 0) return;
+    if (revealTime <= 0) return;
 
-    context.lineCap = 'square';
     const follow = motion.matches ? 1 : 1 - Math.exp(-delta / 110);
-
     for (const letter of letters) {
+      const activeTime = revealTime - letter.start;
+      if (!motion.matches) drawApproach(letter, activeTime);
+      const progress = clamp((activeTime - letter.approach) / letter.drawing);
+      if (progress === 0) continue;
+
       let targetX = 0;
       let targetY = 0;
-      if (pointer && revealTime >= revealDuration && !motion.matches) {
+      if (pointer && progress === 1 && !motion.matches) {
         const gapX = Math.max(letter.left - pointer.x, 0, pointer.x - letter.right);
         const gapY = Math.max(letter.top - pointer.y, 0, pointer.y - letter.bottom);
         const strength = 8 * ease(clamp(1 - Math.hypot(gapX, gapY) / 110));
@@ -177,22 +226,12 @@
       context.save();
       context.translate(letter.offsetX, letter.offsetY);
       context.lineWidth = letter.weight;
-      for (const { from, to, start } of letter.segments) {
-        const progress = ease(clamp((formationTime - start) / 600));
-        if (progress === 0) continue;
-        context.globalAlpha = 0.94;
-        line(from.x, from.y, mix(from.x, to.x, progress), mix(from.y, to.y, progress));
-      }
-
-      for (const [point, start] of letter.verticesByPoint) {
-        const glow = ease(clamp((formationTime - start) / 160));
-        if (glow === 0) continue;
-        context.globalAlpha = glow;
-        square(point.x, point.y, width <= 600 ? 2.6 : 3.6);
-      }
+      context.lineCap = 'square';
+      context.lineJoin = 'miter';
+      context.globalAlpha = 0.98;
+      drawStrokes(letter, progress);
       context.restore();
     }
-    context.lineCap = 'butt';
   }
 
   function draw(time, delta = 0) {
