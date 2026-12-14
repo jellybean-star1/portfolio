@@ -125,8 +125,32 @@
     const horizontalScale = width / referenceWidth;
     const verticalScale = height / referenceHeight;
     const scale = Math.min(1, horizontalScale, verticalScale);
+    const centerGap = Math.max(12, 28 * scale);
+    const leftEdges = [[0, 2, 4], [4, 6, 9]].flatMap(([from, split, to]) => {
+      const groups = [[from, split], [split, to]].map(([start, end]) => {
+        const widths = metrics.slice(start, end).map(inkWidth);
+        const totalInk = widths.reduce((total, glyphWidth) => total + glyphWidth, 0);
+        const referenceSpan = referenceLetters[end - 1].x - referenceLetters[start].x + widths.at(-1);
+        return { widths, totalInk, referenceSpan };
+      });
+
+      // Match both columns' visible widths while leaving each glyph at its original scale.
+      const referenceAverage = (groups[0].referenceSpan + groups[1].referenceSpan) / 2;
+      const columnWidth = Math.max(referenceAverage, ...groups.map(({ widths, totalInk }) =>
+        totalInk + 12 * (widths.length - 1)
+      ));
+      return groups.flatMap(({ widths, totalInk }, index) => {
+        const gap = (columnWidth - totalInk) * scale / (widths.length - 1);
+        let left = width / 2 + (index === 0 ? -centerGap - columnWidth * scale : centerGap);
+        return widths.map(glyphWidth => {
+          const position = left;
+          left += glyphWidth * scale + gap;
+          return position;
+        });
+      });
+    });
     const incoming = referenceLetters.map(({ x, baseline, origin, target }, index) => {
-      const left = x * horizontalScale;
+      const left = leftEdges[index];
       const bottom = baseline * verticalScale;
       const anchor = { x: left + (target[0] - x) * scale, y: bottom + (target[1] - baseline) * scale };
       const start = arrivalDelays[index];
