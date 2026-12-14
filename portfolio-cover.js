@@ -36,13 +36,11 @@
   const title = 'PORTFOLIO';
   const color = '#f7f4ee';
   const turnDuration = 3200;
-  const sceneDuration = 380;
+  const playbackTimeScale = 3;
   const prismDuration = 36;
   const stackDuration = 82;
+  const stackHoldDuration = 110;
   const slideDuration = 52;
-  const slideStart = sceneDuration - slideDuration;
-  const sequenceDuration = 1000;
-  const playbackDuration = 3000;
   const prismPink = '#ff8bcc';
   const prismYellow = '#f9f7dd';
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', prismPink, '#ffc3a5', prismYellow, '#75f5e3'];
@@ -156,14 +154,15 @@
       return { ...glyph, arrival: index * 16, traceEnd: 112 + index * 16 };
     });
 
-    scenes = [incoming.slice(0, 4), incoming.slice(4)].map((letters, index) => {
+    let nextStart = 0;
+    scenes = [incoming.slice(0, 4), incoming.slice(4)].map(letters => {
+      const start = nextStart;
       const prismStart = Math.max(...letters.map(letter => letter.traceEnd));
-      return {
-        letters, start: index * sceneDuration, end: (index + 1) * sceneDuration,
-        prismStart,
-      };
+      const slideStart = prismStart + stackDuration + stackHoldDuration;
+      nextStart = start + slideStart + slideDuration;
+      return { letters, start, end: nextStart, prismStart, slideStart };
     });
-    scenes.push({ letters: finalLetters, final: true, start: sceneDuration * 2 });
+    scenes.push({ letters: finalLetters, final: true, start: nextStart });
   }
 
   function buildGlyph(letter, metrics, x, baseline, scale, fiberFill) {
@@ -474,11 +473,11 @@
       return;
     }
 
-    const elapsed = reduced ? sequenceDuration : clamp((time - revealStart) / playbackDuration) * sequenceDuration;
-    const index = Math.min(scenes.length - 1, Math.floor(elapsed / sceneDuration));
+    const elapsed = reduced ? Infinity : (time - revealStart) / playbackTimeScale;
+    const index = scenes.findIndex(scene => scene.final || elapsed < scene.end);
     const scene = scenes[index];
     const sceneTime = elapsed - scene.start;
-    const slide = scene.final ? 0 : ease(clamp((sceneTime - slideStart) / slideDuration));
+    const slide = scene.final ? 0 : ease(clamp((sceneTime - scene.slideStart) / slideDuration));
     const slideWidth = index === 0 ? width : 0;
     const slideHeight = index === 1 ? height : 0;
     const offsetX = -slideWidth * slide;
