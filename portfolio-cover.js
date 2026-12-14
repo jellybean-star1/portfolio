@@ -56,6 +56,7 @@
   const finalLetterInterval = 88;
   const finalStrokeDuration = 616;
   const fiberColors = ['#a2f1ff', '#adaaff'];
+  const prismColors = ['#ff9ed9', '#ffe58a', '#aaf9d1', '#92e9ff', '#b4a5ff', '#ffafd9'];
   const centerGlowColors = [fiberColors[0], '#ff8bcc', '#f9f7dd'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -111,13 +112,7 @@
       const exitBend = horizontal ? { x: exitPoint.x, y: center.y } : { x: center.x, y: exitPoint.y };
       const route = [...entryTrack, entryBend, center, exitBend, ...exitTrack];
       if (index % 2 !== 0) route.reverse();
-      const nodes = [];
-      for (const point of route) {
-        const previous = nodes.at(-1);
-        const step = previous ? Math.hypot(point.x - previous.x, point.y - previous.y) : 0;
-        if (previous && step === 0) continue;
-        nodes.push({ ...point, distance: (previous?.distance ?? 0) + step });
-      }
+      const nodes = measureRoute(route);
       const centerDistance = nodes.find(point => point.x === center.x && point.y === center.y).distance;
       return { nodes, centerDistance, length: nodes.at(-1).distance, tint: fiberColors[index % 2] };
     });
@@ -126,10 +121,21 @@
     fiberTrail = spacing * 2.6;
     fiberGlow = spacing * 1.65;
     fiberCycle = Math.max(6000, ...fibers.map(({ length }) => (length + fiberTrail + spacing) / fiberSpeed));
-    layoutScenes();
+    layoutScenes({ points, columns, rows, originY, spacing, center });
   }
 
-  function layoutScenes() {
+  function measureRoute(route) {
+    const nodes = [];
+    for (const point of route) {
+      const previous = nodes.at(-1);
+      const step = previous ? Math.hypot(point.x - previous.x, point.y - previous.y) : 0;
+      if (previous && step === 0) continue;
+      nodes.push({ ...point, distance: (previous?.distance ?? 0) + step });
+    }
+    return nodes;
+  }
+
+  function layoutScenes(grid) {
     context.font = font;
     const metrics = Array.from(characters, letter => context.measureText(letter));
     const inkWidth = measure => measure.actualBoundingBoxLeft + measure.actualBoundingBoxRight;
@@ -173,19 +179,25 @@
     const finalScale = titleSize / 268 * displayScale;
     const titleOrigin = (width + (titleMetrics.actualBoundingBoxLeft - titleMetrics.actualBoundingBoxRight) * finalScale) / 2;
     const baseline = height * (195 / referenceHeight);
+    const prism = {
+      left: titleOrigin - titleMetrics.actualBoundingBoxLeft * finalScale,
+      right: titleOrigin + titleMetrics.actualBoundingBoxRight * finalScale,
+      top: baseline - titleMetrics.actualBoundingBoxAscent * finalScale,
+      bottom: baseline,
+    };
     context.font = font;
     const finalLetters = Array.from(characters, (letter, index) => {
       const titleIndex = index < wordBreak ? index : index + 1;
       const prefixWidth = context.measureText(title.slice(0, titleIndex + 1)).width;
       const x = titleOrigin + (prefixWidth - metrics[index].width - metrics[index].actualBoundingBoxLeft) * finalScale;
-      const glyph = buildGlyph(letter, metrics[index], x, baseline, finalScale);
+      const glyph = buildGlyph(letter, metrics[index], x, baseline, finalScale, prism);
       const arrival = index * finalLetterInterval;
       return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
     });
 
     scenes = [incoming.slice(0, wordBreak), incoming.slice(wordBreak)].map(letters => ({
       letters,
-      shots: [cameraShot(letters.slice(0, 2)), cameraShot(letters.slice(2))],
+      shots: [cameraShot(letters.slice(0, 2), grid, 1), cameraShot(letters.slice(2), grid, -1)],
     }));
     scenes.push({
       letters: finalLetters,
@@ -196,22 +208,40 @@
     });
   }
 
-  function cameraShot(letters) {
+  function cameraShot(letters, grid, direction) {
     const [first] = letters;
     const left = Math.min(...letters.map(letter => letter.left));
     const right = Math.max(...letters.map(letter => letter.left + letter.inkWidth));
     const top = Math.min(...letters.map(letter => letter.top));
     const bottom = Math.max(...letters.map(letter => letter.top + letter.inkHeight));
+    const centerY = (top + bottom) / 2;
+    const startX = first.left + first.inkWidth / 2;
+    const { points, columns, rows, originY, spacing, center } = grid;
+    // Follow a grid row just outside the lettering, then turn toward the center.
+    const lane = direction === 1 ? Math.floor((top - 8 - originY) / spacing)
+      : Math.ceil((bottom + 8 - originY) / spacing);
+    const row = Math.max(0, Math.min(rows - 1, lane));
+    const rowPoints = points.slice(row * columns, (row + 1) * columns);
+    const laneY = rowPoints[0].y;
+    const laneFit = height * 0.46 / Math.abs(laneY - centerY);
+    const startZoom = Math.min(3.8, width / (first.inkWidth * 1.22), height / (first.inkHeight * 1.24), laneFit);
+    const entry = direction === 1 ? rowPoints[0] : rowPoints.at(-1);
+    const exit = direction === 1 ? rowPoints.at(-1) : rowPoints[0];
+    const entryNodes = rowPoints.filter(point => direction * (point.x - center.x) <= 0);
+    if (direction === -1) entryNodes.reverse();
+    const nodes = measureRoute([...entryNodes, { x: center.x, y: laneY }, center, { x: exit.x, y: center.y }]);
+    const headStart = Math.max(0, direction * (startX - entry.x) - width * 0.34 / startZoom);
     return {
-      startX: first.left + first.inkWidth / 2,
+      startX,
       endX: (left + right) / 2,
-      centerY: (top + bottom) / 2,
-      startZoom: Math.min(3.8, width / (first.inkWidth * 1.22), height / (first.inkHeight * 1.24)),
-      endZoom: Math.min(2.65, width / ((right - left) * 1.22), height / ((bottom - top) * 1.3)),
+      centerY,
+      startZoom,
+      endZoom: Math.min(2.65, width / ((right - left) * 1.22), height / ((bottom - top) * 1.3), laneFit),
+      fiber: { nodes, headStart, tint: fiberColors[direction === 1 ? 0 : 1] },
     };
   }
 
-  function buildGlyph(letter, metrics, x, baseline, scale) {
+  function buildGlyph(letter, metrics, x, baseline, scale, prism) {
     const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
     const glyphWidth = inkWidth * scale;
@@ -228,7 +258,16 @@
     const ink = bitmap.getContext('2d');
     ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
     ink.font = font;
-    ink.fillStyle = '#fff';
+    if (prism) {
+      const gradient = ink.createLinearGradient(
+        (prism.left - x) / scale, (prism.top - y) / scale,
+        (prism.right - x) / scale, (prism.bottom - y) / scale
+      );
+      prismColors.forEach((tint, index) => gradient.addColorStop(index / (prismColors.length - 1), tint));
+      ink.fillStyle = gradient;
+    } else {
+      ink.fillStyle = '#fff';
+    }
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
     const mask = document.createElement('canvas');
@@ -367,45 +406,50 @@
 
   function drawFibers(time, zoom) {
     // A shared cycle spaces the center crossings apart even when routes differ in length.
-    context.save();
     for (const [index, { nodes, centerDistance, tint }] of fibers.entries()) {
       const phase = (index + 0.5) * fiberCycle / fibers.length;
       const startTime = phase - centerDistance / fiberSpeed;
       const head = ((time - startTime + fiberCycle) % fiberCycle) * fiberSpeed;
-      const tail = head - fiberTrail;
-      context.shadowColor = tint;
-      context.shadowBlur = 8;
-      for (let step = 1; step < nodes.length; step++) {
-        const from = nodes[step - 1];
-        const to = nodes[step];
-        if (to.distance <= tail) continue;
-        if (from.distance >= head) break;
-        const length = to.distance - from.distance;
-        const start = clamp((tail - from.distance) / length);
-        const end = clamp((head - from.distance) / length);
-        const x1 = mix(from.x, to.x, start);
-        const y1 = mix(from.y, to.y, start);
-        const x2 = mix(from.x, to.x, end);
-        const y2 = mix(from.y, to.y, end);
-        const gradient = context.createLinearGradient(x1, y1, x2, y2);
-        for (const [stop, fraction] of [start, end].entries()) {
-          const distance = from.distance + fraction * length;
-          const opacity = Math.round(192 * clamp((distance - tail) / fiberTrail));
-          gradient.addColorStop(stop, tint + opacity.toString(16).padStart(2, '0'));
-        }
-        context.globalAlpha = 0.72;
-        context.strokeStyle = gradient;
-        context.lineWidth = 1 / zoom;
-        line(x1, y1, x2, y2);
+      drawFiber(nodes, tint, head, zoom);
+    }
+  }
+
+  function drawFiber(nodes, tint, head, zoom, closeup = false) {
+    const trail = fiberTrail * (closeup ? 1.4 : 1);
+    const tail = head - trail;
+    context.save();
+    context.shadowColor = tint;
+    context.shadowBlur = closeup ? 16 : 8;
+    context.lineWidth = (closeup ? 2.2 : 1) / zoom;
+    context.globalAlpha = closeup ? 0.96 : 0.72;
+    for (let step = 1; step < nodes.length; step++) {
+      const from = nodes[step - 1];
+      const to = nodes[step];
+      if (to.distance <= tail) continue;
+      if (from.distance >= head) break;
+      const length = to.distance - from.distance;
+      const start = clamp((tail - from.distance) / length);
+      const end = clamp((head - from.distance) / length);
+      const x1 = mix(from.x, to.x, start);
+      const y1 = mix(from.y, to.y, start);
+      const x2 = mix(from.x, to.x, end);
+      const y2 = mix(from.y, to.y, end);
+      const gradient = context.createLinearGradient(x1, y1, x2, y2);
+      for (const [stop, fraction] of [start, end].entries()) {
+        const distance = from.distance + fraction * length;
+        const opacity = Math.round((closeup ? 255 : 192) * clamp((distance - tail) / trail));
+        gradient.addColorStop(stop, tint + opacity.toString(16).padStart(2, '0'));
       }
-      for (const node of nodes) {
-        const gap = Math.abs(head - node.distance);
-        if (gap >= fiberGlow) continue;
-        const glow = ease(1 - gap / fiberGlow);
-        context.globalAlpha = glow * 0.92;
-        context.fillStyle = tint;
-        square(node.x, node.y, mix(1.3, 4.1, glow));
-      }
+      context.strokeStyle = gradient;
+      line(x1, y1, x2, y2);
+    }
+    for (const node of nodes) {
+      const gap = Math.abs(head - node.distance);
+      if (gap >= fiberGlow) continue;
+      const glow = ease(1 - gap / fiberGlow);
+      context.globalAlpha = glow * 0.92;
+      context.fillStyle = tint;
+      square(node.x, node.y, closeup ? mix(2, 10, glow) / zoom : mix(1.3, 4.1, glow));
     }
     context.restore();
   }
@@ -438,6 +482,8 @@
     context.translate(width / 2, height / 2);
     context.scale(zoom, zoom);
     context.translate(-x, -shot.centerY);
+    const { nodes, tint, headStart } = shot.fiber;
+    drawFiber(nodes, tint, headStart + shotTime * fiberSpeed, zoom, true);
     drawScene(scene, time, sceneTime, zoom);
     context.restore();
   }
@@ -487,6 +533,7 @@
 
   function resize() {
     ({ width, height } = canvas.getBoundingClientRect());
+    if (!width || !height) return;
     density = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);

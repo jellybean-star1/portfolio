@@ -51,6 +51,12 @@ body {
   line-height: 1.18;
 }
 
+.portfolio-cover-heading {
+  background: linear-gradient(105deg, #ff9ed9, #ffe58a, #aaf9d1, #92e9ff, #b4a5ff, #ffafd9);
+  background-clip: text;
+  color: transparent;
+}
+
 .portfolio-cover-subtitle {
   display: block;
   margin-top: 12px;
