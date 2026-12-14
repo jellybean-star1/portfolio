@@ -7,6 +7,7 @@
   const closeupContext = closeupCanvas.getContext('2d');
   let context = coverContext;
   const cover = canvas.parentElement;
+  const trigger = cover.querySelector('.portfolio-cover-trigger');
 
   // Each guide starts at the stroke touched by that letter's incoming line.
   const penGuides = {
@@ -45,21 +46,18 @@
   const wordBreak = title.indexOf(' ');
   const characters = title.replace(' ', '');
   const color = '#f7f4ee';
-  const introDelay = 420;
+  const turnDuration = 3200;
   const shotDuration = 775;
   const closeupEnd = 2 * shotDuration;
   const fadeDuration = 270;
-  const prismStart = closeupEnd + fadeDuration;
-  const prismDuration = 200;
-  const slideStart = prismStart + prismDuration + 180;
+  const wideViewStart = closeupEnd + fadeDuration;
+  const slideStart = wideViewStart + 380;
   const slideDuration = 156;
   const sceneDuration = slideStart + slideDuration;
   const finalLetterInterval = 88;
   const finalStrokeDuration = 616;
-  const prismPink = '#ff8bcc';
-  const prismYellow = '#f9f7dd';
-  const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', prismPink, '#ffc3a5', prismYellow, '#75f5e3'];
   const fiberColors = ['#a2f1ff', '#adaaff'];
+  const centerGlowColors = [fiberColors[0], '#ff8bcc', '#f9f7dd'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -69,6 +67,10 @@
   let width = 0;
   let height = 0;
   let frame;
+  let previousTime;
+  let rotation = 0;
+  let lockAmount = 0;
+  let hovering = false;
   let revealStart;
   let inView = false;
   let points = [];
@@ -161,7 +163,7 @@
     const titleLeft = (width - titleWidth * finalScale) / 2;
     let x = titleLeft;
     const finalLetters = Array.from(characters, (letter, index) => {
-      const glyph = buildGlyph(letter, metrics[index], x, height * 0.433, finalScale, { left: titleLeft, width: titleWidth });
+      const glyph = buildGlyph(letter, metrics[index], x, height * 0.433, finalScale);
       const followingGap = index === wordBreak - 1 ? wordGap : gap;
       x += (inkWidth(metrics[index]) + followingGap) * finalScale;
       const arrival = index * finalLetterInterval;
@@ -191,7 +193,7 @@
     };
   }
 
-  function buildGlyph(letter, metrics, x, baseline, scale, fiberFill) {
+  function buildGlyph(letter, metrics, x, baseline, scale) {
     const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
     const glyphWidth = inkWidth * scale;
@@ -209,36 +211,7 @@
     ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
     ink.font = font;
     ink.fillStyle = '#fff';
-    if (fiberFill) {
-      const start = (fiberFill.left - x) / scale;
-      const gradient = ink.createLinearGradient(start, 0, start + fiberFill.width, 0);
-      gradient.addColorStop(0, fiberColors[0]);
-      gradient.addColorStop(0.28, fiberColors[1]);
-      gradient.addColorStop(0.52, prismPink);
-      gradient.addColorStop(0.76, prismYellow);
-      gradient.addColorStop(1, fiberColors[0]);
-      ink.fillStyle = gradient;
-    }
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
-
-    let prism;
-    if (!fiberFill) {
-      prism = document.createElement('canvas');
-      prism.width = bitmapWidth;
-      prism.height = bitmapHeight;
-      const tint = prism.getContext('2d');
-      tint.setTransform(density, 0, 0, density, 0, 0);
-      const dx = pad - x;
-      const dy = pad - y;
-      const gradient = tint.createLinearGradient(dx + width * 0.22, dy + height * 0.32,
-        dx + width * 0.78, dy + height * 0.69);
-      spectrum.forEach((stop, index) => gradient.addColorStop(index / (spectrum.length - 1), stop));
-      tint.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
-      tint.globalCompositeOperation = 'source-in';
-      tint.fillStyle = gradient;
-      tint.fillRect(0, 0, renderWidth, renderHeight);
-
-    }
 
     const mask = document.createElement('canvas');
     mask.width = bitmapWidth;
@@ -262,7 +235,7 @@
     const penLift = glyphHeight * 0.1;
     const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
     return {
-      bitmap, prism, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
+      bitmap, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
       left: x, top: y, inkWidth: glyphWidth, inkHeight: glyphHeight,
     };
   }
@@ -276,6 +249,45 @@
     context.moveTo(x1, y1);
     context.lineTo(x2, y2);
     context.stroke();
+  }
+
+  function drawCenter(x, y, time) {
+    const lock = ease(lockAmount);
+    const size = 6 + lock * 5;
+    const glowRadius = size * 2.6;
+
+    context.save();
+    context.translate(x, y);
+    context.rotate(rotation);
+    context.globalAlpha = motion.matches ? 0.78 : 0.78 + 0.12 * Math.sin(time / 720);
+    for (const [index, tint] of centerGlowColors.entries()) {
+      const angle = index * Math.PI * 2 / 3;
+      const glowX = Math.cos(angle) * size * 0.7;
+      const glowY = Math.sin(angle) * size * 0.7;
+      const halo = context.createRadialGradient(glowX, glowY, 0, glowX, glowY, glowRadius);
+      halo.addColorStop(0, tint + '58');
+      halo.addColorStop(0.45, tint + '20');
+      halo.addColorStop(1, tint + '00');
+      context.fillStyle = halo;
+      context.fillRect(glowX - glowRadius, glowY - glowRadius, glowRadius * 2, glowRadius * 2);
+    }
+    context.globalAlpha = 1;
+    context.fillStyle = '#fff';
+    square(0, 0, size);
+    context.restore();
+
+    if (lock === 0) return;
+    context.globalAlpha = 0.8 * lock;
+    context.lineWidth = 1;
+    const reticleRadius = mix(26, 18, lock);
+    for (const horizontal of [-1, 1]) {
+      for (const vertical of [-1, 1]) {
+        const cornerX = x + horizontal * reticleRadius;
+        const cornerY = y + vertical * reticleRadius;
+        line(cornerX, cornerY, cornerX - horizontal * 8, cornerY);
+        line(cornerX, cornerY, cornerX, cornerY - vertical * 8);
+      }
+    }
   }
 
   function drawApproach(letter, time, zoom) {
@@ -321,7 +333,6 @@
   }
 
   function drawLetters(scene, time, zoom) {
-    const prism = scene.final ? 0 : ease(clamp((time - prismStart) / prismDuration));
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time, zoom);
     }
@@ -333,10 +344,6 @@
       const y = letter.top - letter.pad;
       context.globalAlpha = 1;
       context.drawImage(maskedGlyph(letter, progress), x, y, letter.renderWidth, letter.renderHeight);
-      if (prism > 0) {
-        context.globalAlpha = prism;
-        context.drawImage(letter.prism, x, y, letter.renderWidth, letter.renderHeight);
-      }
     }
   }
 
@@ -428,7 +435,7 @@
       drawCloseup(scene, time, sceneTime);
     } else {
       drawScene(scene, time, sceneTime);
-      if (scene?.shots && sceneTime < prismStart) {
+      if (scene?.shots && sceneTime < wideViewStart) {
         // Fade the close shot over an independently rendered full view.
         closeupContext.fillStyle = getComputedStyle(cover).backgroundColor;
         closeupContext.fillRect(0, 0, width, height);
@@ -442,15 +449,21 @@
     context.restore();
   }
 
-  function draw(time) {
+  function draw(time, delta = 0) {
     if (!width || !height) return;
     context.clearRect(0, 0, width, height);
-    const elapsed = motion.matches ? Infinity : time - (revealStart ?? Infinity);
-    if (elapsed < 0) {
+    const reduced = motion.matches;
+    if (revealStart === undefined) {
+      if (!hovering && !reduced) rotation = (rotation + delta / turnDuration * Math.PI * 2) % (Math.PI * 2);
+      lockAmount = mix(lockAmount, Number(hovering), reduced ? 1 : 1 - Math.exp(-delta / 70));
       drawPanel(null, time);
+      context.save();
+      drawCenter(width / 2, height / 2, time);
+      context.restore();
       return;
     }
 
+    const elapsed = reduced ? Infinity : Math.max(0, time - revealStart);
     const index = Math.min(scenes.length - 1, Math.floor(elapsed / sceneDuration));
     const scene = scenes[index];
     const sceneTime = elapsed - index * sceneDuration;
@@ -477,25 +490,44 @@
   }
 
   function tick(time) {
-    draw(time);
+    const delta = Math.max(0, Math.min(64, time - (previousTime ?? time)));
+    previousTime = time;
+    draw(time, delta);
     frame = requestAnimationFrame(tick);
   }
 
   function updateAnimation() {
     cancelAnimationFrame(frame);
+    previousTime = undefined;
     draw(performance.now());
     if (inView && !motion.matches) frame = requestAnimationFrame(tick);
   }
 
+  trigger.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'touch') return;
+    hovering = true;
+    if (motion.matches) draw(performance.now());
+  });
+  trigger.addEventListener('pointerleave', () => {
+    hovering = false;
+    if (motion.matches) draw(performance.now());
+  });
+  trigger.addEventListener('click', () => {
+    if (revealStart !== undefined) return;
+    revealStart = performance.now();
+    trigger.hidden = true;
+    draw(revealStart);
+  });
+
   function start() {
     canvas.hidden = false;
+    trigger.hidden = false;
     resize();
     cover.dataset.animated = '';
     new ResizeObserver(resize).observe(canvas);
     motion.addEventListener('change', updateAnimation);
     new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
-      if (inView && revealStart === undefined) revealStart = performance.now() + introDelay;
       updateAnimation();
     }).observe(cover);
   }

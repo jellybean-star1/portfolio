@@ -71,6 +71,23 @@ body {
   pointer-events: none;
 }
 
+.portfolio-cover-trigger {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 56px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.portfolio-cover-trigger:focus-visible {
+  outline-color: #f7f4ee;
+}
+
 .site-nav {
   position: fixed;
   top: 12px;
