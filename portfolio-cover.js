@@ -3,6 +3,9 @@
   const context = canvas?.getContext('2d');
   if (!context) return;
 
+  const cover = canvas.parentElement;
+  const trigger = cover.querySelector('.portfolio-cover-trigger');
+
   const glyphs = {
     P: [[[0, 8], [0, 0], [4, 0], [5, 1], [5, 3], [4, 4], [0, 4]]],
     O: [[[1, 0], [4, 0], [5, 2], [5, 6], [4, 8], [1, 8], [0, 6], [0, 2], [1, 0]]],
@@ -25,9 +28,8 @@
     [0, 15, 1, 3], [3, 16, 1, 2], [5, 16, 2, 3],
   ];
   const color = '#f7f4ee';
-  const spinStart = 1250;
-  const lockTime = 2400;
-  const duration = 4600;
+  const turnDuration = 3200;
+  const revealDuration = 2000;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -40,10 +42,16 @@
 
   let width = 0;
   let height = 0;
-  let elapsed = 0;
   let frame;
+  let previousTime;
+  let rotation = 0;
+  let lockAmount = 0;
+  let revealStart;
+  let pointer;
+  let hovering = false;
+  let inView = true;
   let points = [];
-  let segments = [];
+  let letters = [];
 
   function buildGrid() {
     const spacing = Math.min(72, Math.max(36, width * 0.05));
@@ -59,16 +67,18 @@
     points = Array.from({ length: columns * rows }, (_, index) => ({
       x: originX + (index % columns) * spacing,
       y: originY + Math.floor(index / columns) * spacing,
-      twinkle: random(index + 90) < 0.08,
+      twinkle: random(index + 90) < 0.12,
       phase: random(index + 300),
-      period: mix(4800, 7200, random(index + 520)),
-      connectionTime: Infinity,
+      period: mix(4200, 6500, random(index + 520)),
     }));
-    segments = [];
+    letters = [];
+    let segmentIndex = 0;
 
     for (const [index, letter] of Array.from(title).entries()) {
       const [left, top, letterWidth, letterHeight] = layout[index];
       const weight = Math.max(2, Math.min(16, spacing * (0.1 + letterHeight * 0.026)));
+      const segments = [];
+      const verticesByPoint = new Map();
       for (const path of glyphs[letter]) {
         const vertices = path.map(([x, y]) => {
           const column = Math.round((left + x * letterWidth / 5) * (columns - 1) / (designColumns - 1));
@@ -79,12 +89,24 @@
           const from = vertices[step - 1];
           const to = vertices[step];
           if (from === to) continue;
-          const start = random(segments.length + 200) * 1180;
-          from.connectionTime = Math.min(from.connectionTime, start);
-          to.connectionTime = Math.min(to.connectionTime, start + 600);
-          segments.push({ from, to, start, weight });
+          const start = random(segmentIndex++ + 200) * 1180;
+          verticesByPoint.set(from, Math.min(verticesByPoint.get(from) ?? Infinity, start));
+          verticesByPoint.set(to, Math.min(verticesByPoint.get(to) ?? Infinity, start + 600));
+          segments.push({ from, to, start });
         }
       }
+
+      if (!segments.length) continue;
+      const vertices = Array.from(verticesByPoint.keys());
+      letters.push({
+        segments, verticesByPoint, weight,
+        left: Math.min(...vertices.map(point => point.x)),
+        right: Math.max(...vertices.map(point => point.x)),
+        top: Math.min(...vertices.map(point => point.y)),
+        bottom: Math.max(...vertices.map(point => point.y)),
+        offsetX: 0,
+        offsetY: 0,
+      });
     }
   }
 
@@ -99,16 +121,15 @@
     context.stroke();
   }
 
-  function drawCenter(x, y, time) {
-    const rotation = ease(clamp((time - spinStart) / (lockTime - spinStart))) * 2 * Math.PI;
-    const lock = ease(clamp((time - lockTime) / 320));
-    const beam = ease(clamp((time - lockTime - 240) / 970));
+  function drawCenter(x, y, time, revealTime) {
+    const lock = ease(lockAmount);
+    const beam = ease(clamp(revealTime / 970));
 
     context.save();
     context.translate(x, y);
     context.rotate(rotation);
     context.shadowColor = color;
-    context.shadowBlur = 10 + 3 * Math.sin(Math.min(time, lockTime) / 340);
+    context.shadowBlur = motion.matches ? 11 : 11 + 3 * Math.sin(time / 720);
     square(0, 0, 6 + lock * 5);
     context.restore();
 
@@ -130,12 +151,59 @@
     }
   }
 
-  function draw(time) {
+  function drawLetters(revealTime, delta) {
+    const formationTime = revealTime - 120;
+    if (formationTime <= 0) return;
+
+    context.lineCap = 'square';
+    const follow = motion.matches ? 1 : 1 - Math.exp(-delta / 110);
+
+    for (const letter of letters) {
+      let targetX = 0;
+      let targetY = 0;
+      if (pointer && revealTime >= revealDuration && !motion.matches) {
+        const gapX = Math.max(letter.left - pointer.x, 0, pointer.x - letter.right);
+        const gapY = Math.max(letter.top - pointer.y, 0, pointer.y - letter.bottom);
+        const strength = 8 * ease(clamp(1 - Math.hypot(gapX, gapY) / 110));
+        const dx = (letter.left + letter.right) / 2 - pointer.x;
+        const dy = (letter.top + letter.bottom) / 2 - pointer.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        targetX = dx / distance * strength;
+        targetY = dy / distance * strength;
+      }
+      letter.offsetX = mix(letter.offsetX, targetX, follow);
+      letter.offsetY = mix(letter.offsetY, targetY, follow);
+
+      context.save();
+      context.translate(letter.offsetX, letter.offsetY);
+      context.lineWidth = letter.weight;
+      for (const { from, to, start } of letter.segments) {
+        const progress = ease(clamp((formationTime - start) / 600));
+        if (progress === 0) continue;
+        context.globalAlpha = 0.94;
+        line(from.x, from.y, mix(from.x, to.x, progress), mix(from.y, to.y, progress));
+      }
+
+      for (const [point, start] of letter.verticesByPoint) {
+        const glow = ease(clamp((formationTime - start) / 160));
+        if (glow === 0) continue;
+        context.globalAlpha = glow;
+        square(point.x, point.y, width <= 600 ? 2.6 : 3.6);
+      }
+      context.restore();
+    }
+    context.lineCap = 'butt';
+  }
+
+  function draw(time, delta = 0) {
     if (!width || !height) return;
-    const centerX = width / 2;
-    const centerY = height / 2;
-    const formationTime = time - lockTime - 240;
-    const twinkleStrength = 1 - clamp((time - lockTime) / 640);
+    const reduced = motion.matches;
+    const locked = hovering || trigger.matches(':focus-visible');
+    if (!locked && !reduced) {
+      rotation = (rotation + delta / turnDuration * 2 * Math.PI) % (2 * Math.PI);
+    }
+    lockAmount = mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70));
+    const revealTime = revealStart === undefined ? 0 : reduced ? revealDuration : time - revealStart;
 
     context.clearRect(0, 0, width, height);
     context.fillStyle = color;
@@ -147,33 +215,19 @@
     }
     context.fill();
 
-    for (const point of points) {
-      if (!point.twinkle || twinkleStrength === 0) continue;
-      const phase = (time / point.period + point.phase) % 1;
-      const pulse = (0.5 - 0.5 * Math.cos(phase * 2 * Math.PI)) * twinkleStrength;
-      context.globalAlpha = pulse * 0.4;
-      square(point.x, point.y, mix(1.3, 2.1, pulse));
+    if (!reduced) {
+      for (const point of points) {
+        if (!point.twinkle) continue;
+        const phase = (time / point.period + point.phase) % 1;
+        const pulse = (0.5 - 0.5 * Math.cos(phase * 2 * Math.PI)) ** 2;
+        context.globalAlpha = pulse * 0.83;
+        square(point.x, point.y, mix(1.3, 3.1, pulse));
+      }
     }
 
-    context.lineCap = 'square';
-    for (const { from, to, start, weight } of segments) {
-      const progress = ease(clamp((formationTime - start) / 600));
-      if (progress === 0) continue;
-      context.lineWidth = weight;
-      context.globalAlpha = 0.94;
-      line(from.x, from.y, mix(from.x, to.x, progress), mix(from.y, to.y, progress));
-    }
-
-    for (const { x, y, connectionTime } of points) {
-      const glow = ease(clamp((formationTime - connectionTime) / 160));
-      if (glow === 0) continue;
-      context.globalAlpha = glow;
-      square(x, y, width <= 600 ? 2.6 : 3.6);
-    }
-
-    context.lineCap = 'butt';
+    drawLetters(revealTime, delta);
     context.globalAlpha = 1;
-    drawCenter(centerX, centerY, time);
+    drawCenter(width / 2, height / 2, time, revealTime);
     context.globalAlpha = 1;
   }
 
@@ -184,28 +238,60 @@
     canvas.height = Math.round(height * density);
     context.setTransform(density, 0, 0, density, 0, 0);
     buildGrid();
-    draw(elapsed);
+    draw(performance.now());
   }
 
-  function play() {
-    cancelAnimationFrame(frame);
-    elapsed = motion.matches ? duration : 0;
-    draw(elapsed);
-    if (motion.matches) return;
-
-    const start = performance.now();
-    function tick(now) {
-      elapsed = Math.min(duration, now - start);
-      draw(elapsed);
-      if (elapsed < duration) frame = requestAnimationFrame(tick);
-    }
+  function tick(time) {
+    const delta = Math.min(64, time - (previousTime ?? time));
+    previousTime = time;
+    draw(time, delta);
     frame = requestAnimationFrame(tick);
   }
 
+  function updateAnimation() {
+    cancelAnimationFrame(frame);
+    previousTime = undefined;
+    draw(performance.now());
+    if (inView && !motion.matches) frame = requestAnimationFrame(tick);
+  }
+
+  trigger.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'touch') return;
+    hovering = true;
+    if (motion.matches) draw(performance.now());
+  });
+  trigger.addEventListener('pointerleave', () => {
+    hovering = false;
+    if (motion.matches) draw(performance.now());
+  });
+  for (const event of ['focus', 'blur']) {
+    trigger.addEventListener(event, () => {
+      if (motion.matches) draw(performance.now());
+    });
+  }
+  trigger.addEventListener('click', () => {
+    if (revealStart !== undefined) return;
+    revealStart = performance.now();
+    trigger.setAttribute('aria-disabled', 'true');
+    trigger.setAttribute('aria-label', 'PORTFOLIO 글자 펼쳐짐');
+    draw(revealStart);
+  });
+  cover.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || motion.matches || revealStart === undefined) return;
+    const bounds = canvas.getBoundingClientRect();
+    pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  });
+  cover.addEventListener('pointerleave', () => { pointer = undefined; });
+
   canvas.hidden = false;
+  trigger.hidden = false;
   resize();
-  canvas.parentElement.dataset.animated = '';
+  cover.dataset.animated = '';
   new ResizeObserver(resize).observe(canvas);
-  motion.addEventListener('change', play);
-  play();
+  motion.addEventListener('change', updateAnimation);
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    updateAnimation();
+  }).observe(cover);
+  updateAnimation();
 })();
