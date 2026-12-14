@@ -163,7 +163,6 @@
           y: origin[1] === target[1] ? anchor.y : origin[1] * verticalScale,
         },
         start, arrival, traceEnd, retractEnd: traceEnd + 100,
-        stackDirection: baseline > referenceHeight / 2 ? -1 : 1,
       };
     });
 
@@ -178,15 +177,82 @@
       return { ...glyph, arrival: index * 16, traceEnd: 112 + index * 16 };
     });
 
+    const groups = [incoming.slice(0, 2), incoming.slice(2, 4), incoming.slice(4, 6), incoming.slice(6)];
     let nextStart = 0;
-    scenes = [incoming.slice(0, 4), incoming.slice(4)].map(letters => {
+    scenes = [0, 2].map(groupIndex => {
+      const letters = [...groups[groupIndex], ...groups[groupIndex + 1]];
       const start = nextStart;
       const prismStart = Math.max(...letters.map(letter => letter.traceEnd));
       const slideStart = prismStart + stackDuration + stackHoldDuration;
       nextStart = start + slideStart + slideDuration;
-      return { letters, start, end: nextStart, prismStart, slideStart };
+      const outlineRows = layoutOutlineRows(groups, groupIndex, scale);
+      const outlineSteps = 1 + Math.max(0, ...outlineRows.map(row => row.delay));
+      return { letters, outlineRows, outlineSteps, start, end: nextStart, prismStart, slideStart };
     });
     scenes.push({ letters: finalLetters, final: true, start: nextStart });
+  }
+
+  function layoutOutlineRows(groups, firstGroup, scale) {
+    const bounds = groups.map(letters => ({
+      letters,
+      left: letters[0].left - letters[0].pad,
+      right: Math.max(...letters.map(letter => letter.left - letter.pad + letter.renderWidth)),
+      top: Math.min(...letters.map(letter => letter.top - letter.pad)),
+      bottom: Math.max(...letters.map(letter => letter.top - letter.pad + letter.renderHeight)),
+    }));
+    const rowPitch = Math.ceil(Math.max(...bounds.map(group => group.bottom - group.top)) + Math.max(2, 6 * scale));
+    const columnGap = Math.max(4, 20 * scale);
+    const left = bounds[firstGroup];
+    const right = bounds[firstGroup + 1];
+    const columns = [
+      { group: left, x: 0, y: 0, includesSolid: true },
+      { group: right, x: 0, y: 0, includesSolid: true },
+    ];
+
+    // Continue PO → RT → FO → LIO cyclically across the edges.
+    for (const direction of [-1, 1]) {
+      const outer = direction < 0 ? left : right;
+      let edge = direction < 0 ? outer.left : outer.right;
+      let index = direction < 0 ? firstGroup : firstGroup + 1;
+      while (direction < 0 ? edge > columnGap : edge < width - columnGap) {
+        index = (index + direction + bounds.length) % bounds.length;
+        const group = bounds[index];
+        const x = direction < 0 ? edge - columnGap - group.right : edge + columnGap - group.left;
+        columns.push({ group, x, y: outer.top - group.top, includesSolid: false });
+        edge = x + (direction < 0 ? group.left : group.right);
+      }
+    }
+
+    return columns.flatMap(({ group, x, y, includesSolid }) => {
+      const firstRow = Math.floor((-group.bottom - y) / rowPitch) + 1;
+      const lastRow = Math.ceil((height - group.top - y) / rowPitch) - 1;
+      const rows = [];
+      for (let row = firstRow; row <= lastRow; row++) {
+        if (includesSolid && row === 0) continue;
+        rows.push({
+          letters: group.letters, x, y: y + row * rowPitch,
+          delay: Math.max(0, Math.abs(row) - 1),
+          upward: row < 0,
+        });
+      }
+      return rows;
+    });
+  }
+
+  function traceGlyphOutline(bitmap, renderWidth, renderHeight) {
+    const outline = document.createElement('canvas');
+    outline.width = bitmap.width;
+    outline.height = bitmap.height;
+    const ink = outline.getContext('2d');
+    ink.setTransform(density, 0, 0, density, 0, 0);
+    // Trace the silhouette of the filled glyph so overlapping font paths leave no seams.
+    for (let direction = 0; direction < 8; direction++) {
+      const angle = direction * Math.PI / 4;
+      ink.drawImage(bitmap, Math.cos(angle), Math.sin(angle), renderWidth, renderHeight);
+    }
+    ink.globalCompositeOperation = 'destination-out';
+    ink.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
+    return outline;
   }
 
   function buildGlyph(letter, metrics, x, baseline, scale, fiberFill) {
@@ -237,16 +303,7 @@
       tint.fillStyle = gradient;
       tint.fillRect(0, 0, renderWidth, renderHeight);
 
-      outline = document.createElement('canvas');
-      outline.width = bitmapWidth;
-      outline.height = bitmapHeight;
-      const outlineInk = outline.getContext('2d');
-      outlineInk.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
-      outlineInk.font = font;
-      outlineInk.strokeStyle = '#fff';
-      outlineInk.lineWidth = 1 / scale;
-      outlineInk.lineJoin = 'round';
-      outlineInk.strokeText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
+      outline = traceGlyphOutline(bitmap, renderWidth, renderHeight);
     }
 
     const mask = document.createElement('canvas');
@@ -368,20 +425,19 @@
     return mask;
   }
 
-  function drawOutlineStack(letter, progress) {
-    const { outline, pad, left, top, renderWidth, renderHeight, stackDirection } = letter;
-    const x = left - pad;
-    const offset = (renderHeight - 2 * pad) * 0.94 * stackDirection;
-    const sourceScale = outline.height / renderHeight;
+  function drawOutlineRows(scene, progress) {
     context.globalAlpha = 1;
-    for (let layer = 0; layer < 2; layer++) {
-      const reveal = clamp(progress * 2 - layer);
-      if (reveal === 0) break;
-      const y = top - pad + offset * (layer + 1);
-      const visibleHeight = renderHeight * reveal;
-      const rowStart = stackDirection < 0 ? renderHeight - visibleHeight : 0;
-      context.drawImage(outline, 0, rowStart * sourceScale, outline.width, visibleHeight * sourceScale,
-        x, y + rowStart, renderWidth, visibleHeight);
+    for (const row of scene.outlineRows) {
+      const reveal = clamp(progress * scene.outlineSteps - row.delay);
+      if (reveal === 0) continue;
+      for (const { outline, pad, left, top, renderWidth, renderHeight } of row.letters) {
+        const x = left - pad + row.x;
+        const y = top - pad + row.y;
+        const visibleHeight = renderHeight * reveal;
+        const rowStart = row.upward ? renderHeight - visibleHeight : 0;
+        context.drawImage(outline, 0, rowStart * outline.height / renderHeight, outline.width, outline.height * reveal,
+          x, y + rowStart, renderWidth, visibleHeight);
+      }
     }
   }
 
@@ -390,9 +446,7 @@
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time);
       const stack = clamp((time - scene.prismStart) / stackDuration);
-      if (stack > 0) {
-        for (const letter of scene.letters) drawOutlineStack(letter, stack);
-      }
+      if (stack > 0) drawOutlineRows(scene, stack);
     }
 
     for (const letter of scene.letters) {
