@@ -220,7 +220,7 @@
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
     let prism;
-    let dots;
+    let outline;
     if (!fiberFill) {
       prism = document.createElement('canvas');
       prism.width = bitmapWidth;
@@ -237,21 +237,16 @@
       tint.fillStyle = gradient;
       tint.fillRect(0, 0, renderWidth, renderHeight);
 
-      dots = document.createElement('canvas');
-      dots.width = bitmapWidth;
-      dots.height = bitmapHeight;
-      const dotInk = dots.getContext('2d');
-      dotInk.setTransform(density, 0, 0, density, 0, 0);
-      const spacing = Math.max(4, 24 * scale);
-      const size = Math.max(1, 4 * scale);
-      dotInk.fillStyle = '#fff';
-      for (let dotY = pad + size / 2; dotY < renderHeight - pad; dotY += spacing) {
-        for (let dotX = pad + size / 2; dotX < renderWidth - pad; dotX += spacing) {
-          dotInk.fillRect(dotX - size / 2, dotY - size / 2, size, size);
-        }
-      }
-      dotInk.globalCompositeOperation = 'destination-in';
-      dotInk.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
+      outline = document.createElement('canvas');
+      outline.width = bitmapWidth;
+      outline.height = bitmapHeight;
+      const outlineInk = outline.getContext('2d');
+      outlineInk.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
+      outlineInk.font = font;
+      outlineInk.strokeStyle = '#fff';
+      outlineInk.lineWidth = 1 / scale;
+      outlineInk.lineJoin = 'round';
+      outlineInk.strokeText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
     }
 
     const mask = document.createElement('canvas');
@@ -276,7 +271,7 @@
     const penLift = glyphHeight * 0.1;
     const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
     return {
-      bitmap, prism, dots, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
+      bitmap, prism, outline, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
       left: x, top: y,
     };
   }
@@ -373,19 +368,19 @@
     return mask;
   }
 
-  function drawDotStack(letter, progress) {
-    const { dots, pad, left, top, renderWidth, renderHeight, stackDirection } = letter;
+  function drawOutlineStack(letter, progress) {
+    const { outline, pad, left, top, renderWidth, renderHeight, stackDirection } = letter;
     const x = left - pad;
     const offset = (renderHeight - 2 * pad) * 0.94 * stackDirection;
+    const sourceScale = outline.height / renderHeight;
+    context.globalAlpha = 1;
     for (let layer = 0; layer < 2; layer++) {
       const reveal = clamp(progress * 2 - layer);
       if (reveal === 0) break;
       const y = top - pad + offset * (layer + 1);
       const visibleHeight = renderHeight * reveal;
       const rowStart = stackDirection < 0 ? renderHeight - visibleHeight : 0;
-      const sourceScale = dots.height / renderHeight;
-      context.globalAlpha = layer === 0 ? 0.86 : 0.73;
-      context.drawImage(dots, 0, rowStart * sourceScale, dots.width, visibleHeight * sourceScale,
+      context.drawImage(outline, 0, rowStart * sourceScale, outline.width, visibleHeight * sourceScale,
         x, y + rowStart, renderWidth, visibleHeight);
     }
   }
@@ -396,7 +391,7 @@
       for (const letter of scene.letters) drawApproach(letter, time);
       const stack = clamp((time - scene.prismStart) / stackDuration);
       if (stack > 0) {
-        for (const letter of scene.letters) drawDotStack(letter, stack);
+        for (const letter of scene.letters) drawOutlineStack(letter, stack);
       }
     }
 
@@ -476,7 +471,7 @@
     }
     context.fill();
 
-    if (!motion.matches) drawFibers(time);
+    if (!motion.matches && (!scene || scene.final)) drawFibers(time);
     if (scene) drawLetters(scene, sceneTime);
     context.globalAlpha = 1;
     drawCenter(width / 2, height / 2, time);
