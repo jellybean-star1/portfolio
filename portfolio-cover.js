@@ -38,6 +38,9 @@
   const turnDuration = 3200;
   const playbackTimeScale = 5.5;
   const prismDuration = 36;
+  const stackDuration = 82;
+  const stackHoldDuration = 110;
+  const slideDuration = 156 / playbackTimeScale;
   const prismPink = '#ff8bcc';
   const prismYellow = '#f9f7dd';
   const spectrum = ['#86ffe2', '#6bbfff', '#aaa0ff', prismPink, '#ffc3a5', prismYellow, '#75f5e3'];
@@ -175,11 +178,81 @@
     });
 
     const groups = [incoming.slice(0, 2), incoming.slice(2, 4), incoming.slice(4, 6), incoming.slice(6)];
-    scenes = [
-      { letters: [...groups[0], ...groups[1]], start: 0, end: 1320 },
-      { letters: [...groups[2], ...groups[3]], start: 1400, end: 2720 },
-      { letters: finalLetters, final: true, start: 2720 },
+    let nextStart = 0;
+    scenes = [0, 2].map(groupIndex => {
+      const letters = [...groups[groupIndex], ...groups[groupIndex + 1]];
+      const start = nextStart;
+      const prismStart = Math.max(...letters.map(letter => letter.traceEnd));
+      const slideStart = prismStart + stackDuration + stackHoldDuration;
+      nextStart = start + slideStart + slideDuration;
+      const outlineRows = layoutOutlineRows(groups, groupIndex, scale);
+      const outlineSteps = 1 + Math.max(0, ...outlineRows.map(row => row.delay));
+      return { letters, outlineRows, outlineSteps, start, end: nextStart, prismStart, slideStart };
+    });
+    scenes.push({ letters: finalLetters, final: true, start: nextStart });
+  }
+
+  function layoutOutlineRows(groups, firstGroup, scale) {
+    const bounds = groups.map(letters => ({
+      letters,
+      left: letters[0].left - letters[0].pad,
+      right: Math.max(...letters.map(letter => letter.left - letter.pad + letter.renderWidth)),
+      top: Math.min(...letters.map(letter => letter.top - letter.pad)),
+      bottom: Math.max(...letters.map(letter => letter.top - letter.pad + letter.renderHeight)),
+    }));
+    const rowPitch = Math.ceil(Math.max(...bounds.map(group => group.bottom - group.top)) + Math.max(2, 6 * scale));
+    const columnGap = Math.max(4, 20 * scale);
+    const left = bounds[firstGroup];
+    const right = bounds[firstGroup + 1];
+    const columns = [
+      { group: left, x: 0, y: 0, includesSolid: true },
+      { group: right, x: 0, y: 0, includesSolid: true },
     ];
+
+    // Continue PO → RT → FO → LIO cyclically across the edges.
+    for (const direction of [-1, 1]) {
+      const outer = direction < 0 ? left : right;
+      let edge = direction < 0 ? outer.left : outer.right;
+      let index = direction < 0 ? firstGroup : firstGroup + 1;
+      while (direction < 0 ? edge > columnGap : edge < width - columnGap) {
+        index = (index + direction + bounds.length) % bounds.length;
+        const group = bounds[index];
+        const x = direction < 0 ? edge - columnGap - group.right : edge + columnGap - group.left;
+        columns.push({ group, x, y: outer.top - group.top, includesSolid: false });
+        edge = x + (direction < 0 ? group.left : group.right);
+      }
+    }
+
+    return columns.flatMap(({ group, x, y, includesSolid }) => {
+      const firstRow = Math.floor((-group.bottom - y) / rowPitch) + 1;
+      const lastRow = Math.ceil((height - group.top - y) / rowPitch) - 1;
+      const rows = [];
+      for (let row = firstRow; row <= lastRow; row++) {
+        if (includesSolid && row === 0) continue;
+        rows.push({
+          letters: group.letters, x, y: y + row * rowPitch,
+          delay: Math.max(0, Math.abs(row) - 1),
+          upward: row < 0,
+        });
+      }
+      return rows;
+    });
+  }
+
+  function traceGlyphOutline(bitmap, renderWidth, renderHeight) {
+    const outline = document.createElement('canvas');
+    outline.width = bitmap.width;
+    outline.height = bitmap.height;
+    const ink = outline.getContext('2d');
+    ink.setTransform(density, 0, 0, density, 0, 0);
+    // Trace the silhouette of the filled glyph so overlapping font paths leave no seams.
+    for (let direction = 0; direction < 8; direction++) {
+      const angle = direction * Math.PI / 4;
+      ink.drawImage(bitmap, Math.cos(angle), Math.sin(angle), renderWidth, renderHeight);
+    }
+    ink.globalCompositeOperation = 'destination-out';
+    ink.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
+    return outline;
   }
 
   function buildGlyph(letter, metrics, x, baseline, scale, fiberFill) {
@@ -213,6 +286,7 @@
     ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
 
     let prism;
+    let outline;
     if (!fiberFill) {
       prism = document.createElement('canvas');
       prism.width = bitmapWidth;
@@ -229,6 +303,7 @@
       tint.fillStyle = gradient;
       tint.fillRect(0, 0, renderWidth, renderHeight);
 
+      outline = traceGlyphOutline(bitmap, renderWidth, renderHeight);
     }
 
     const mask = document.createElement('canvas');
@@ -253,7 +328,7 @@
     const penLift = glyphHeight * 0.1;
     const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
     return {
-      bitmap, prism, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
+      bitmap, prism, outline, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
       left: x, top: y,
     };
   }
@@ -350,10 +425,28 @@
     return mask;
   }
 
+  function drawOutlineRows(scene, progress) {
+    context.globalAlpha = 1;
+    for (const row of scene.outlineRows) {
+      const reveal = clamp(progress * scene.outlineSteps - row.delay);
+      if (reveal === 0) continue;
+      for (const { outline, pad, left, top, renderWidth, renderHeight } of row.letters) {
+        const x = left - pad + row.x;
+        const y = top - pad + row.y;
+        const visibleHeight = renderHeight * reveal;
+        const rowStart = row.upward ? renderHeight - visibleHeight : 0;
+        context.drawImage(outline, 0, rowStart * outline.height / renderHeight, outline.width, outline.height * reveal,
+          x, y + rowStart, renderWidth, visibleHeight);
+      }
+    }
+  }
+
   function drawLetters(scene, time) {
     const prism = scene.final ? 0 : ease(clamp((time - scene.prismStart) / prismDuration));
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time);
+      const stack = clamp((time - scene.prismStart) / stackDuration);
+      if (stack > 0) drawOutlineRows(scene, stack);
     }
 
     for (const letter of scene.letters) {
@@ -439,37 +532,6 @@
     context.restore();
   }
 
-  function cameraCenter(letter) {
-    return { x: letter.left + letter.renderWidth / 2, y: letter.top + letter.renderHeight / 2 };
-  }
-
-  function drawCameraScene(scene, sceneIndex, localTime, time) {
-    const centerOf = index => cameraCenter(scene.letters[index]);
-    const targets = sceneIndex === 0
-      ? [centerOf(0), centerOf(1), centerOf(3), centerOf(2)]
-      : [centerOf(0), centerOf(1), {
-          x: (centerOf(2).x + centerOf(3).x) / 2,
-          y: (centerOf(2).y + centerOf(3).y) / 2,
-        }];
-    const shotStart = 170;
-    const shotDuration = sceneIndex === 0 ? 190 : 250;
-    const shotEnd = shotStart + (targets.length - 1) * shotDuration;
-    const zoomOutEnd = shotEnd + 150;
-    const shotIndex = Math.min(targets.length - 1, Math.floor(Math.max(0, localTime - shotStart) / shotDuration));
-    const from = targets[shotIndex];
-    const to = targets[Math.min(targets.length - 1, shotIndex + 1)];
-    const fraction = ease(clamp((localTime - shotStart - shotIndex * shotDuration) / shotDuration));
-    const center = { x: mix(from.x, to.x, fraction), y: mix(from.y, to.y, fraction) };
-    const zoom = mix(2.8, 1, ease(clamp((localTime - shotEnd) / 150)));
-    scene.prismStart = zoomOutEnd / 7;
-    context.save();
-    context.translate(width / 2, height / 2);
-    context.scale(zoom, zoom);
-    context.translate(-center.x, -center.y);
-    drawPanel(scene, time, localTime / 7);
-    context.restore();
-  }
-
   function draw(time, delta = 0) {
     if (!width || !height) return;
     const reduced = motion.matches;
@@ -483,21 +545,18 @@
       drawPanel(null, time);
       return;
     }
-    if (reduced) {
-      drawPanel(scenes[2], time, 0);
-      return;
-    }
 
-    const elapsed = (time - revealStart) / playbackTimeScale;
-    if (elapsed < 1320) {
-      drawCameraScene(scenes[0], 0, elapsed, time);
-      return;
-    }
-    if (elapsed < 2720) {
-      drawCameraScene(scenes[1], 1, elapsed - 1400, time);
-      return;
-    }
-    drawPanel(scenes[2], time, 0);
+    const elapsed = reduced ? Infinity : (time - revealStart) / playbackTimeScale;
+    const index = scenes.findIndex(scene => scene.final || elapsed < scene.end);
+    const scene = scenes[index];
+    const sceneTime = elapsed - scene.start;
+    const slide = scene.final ? 0 : ease(clamp((sceneTime - scene.slideStart) / slideDuration));
+    const slideWidth = index === 0 ? width : 0;
+    const slideHeight = index === 1 ? height : 0;
+    const offsetX = -slideWidth * slide;
+    const offsetY = -slideHeight * slide;
+    drawPanel(scene, time, sceneTime, offsetX, offsetY);
+    if (slide > 0) drawPanel(scenes[index + 1], time, 0, slideWidth + offsetX, slideHeight + offsetY);
   }
 
   function resize() {
