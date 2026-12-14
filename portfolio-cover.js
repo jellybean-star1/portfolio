@@ -59,6 +59,10 @@
   let inView = true;
   let points = [];
   let fibers = [];
+  let fiberSpeed = 0;
+  let fiberCycle = 0;
+  let fiberTrail = 0;
+  let fiberGlow = 0;
   let scenes = [];
 
   function buildGrid() {
@@ -93,11 +97,21 @@
       const exitBend = horizontal ? { x: exitPoint.x, y: center.y } : { x: center.x, y: exitPoint.y };
       const route = [...entryTrack, entryBend, center, exitBend, ...exitTrack];
       if (index % 2 !== 0) route.reverse();
-      const nodes = route.filter((point, step) => step === 0 ||
-        point.x !== route[step - 1].x || point.y !== route[step - 1].y);
-      const centerIndex = nodes.findIndex(point => point.x === center.x && point.y === center.y);
-      return { nodes, centerIndex, stepDuration: 235 + index * 29, tint: index % 2 ? '#adaaff' : '#a2f1ff' };
+      const nodes = [];
+      for (const point of route) {
+        const previous = nodes.at(-1);
+        const step = previous ? Math.hypot(point.x - previous.x, point.y - previous.y) : 0;
+        if (previous && step === 0) continue;
+        nodes.push({ ...point, distance: (previous?.distance ?? 0) + step });
+      }
+      const centerDistance = nodes.find(point => point.x === center.x && point.y === center.y).distance;
+      return { nodes, centerDistance, length: nodes.at(-1).distance, tint: index % 2 ? '#adaaff' : '#a2f1ff' };
     });
+    // Keep the pace of the regular grid steps, including through longer bends.
+    fiberSpeed = spacing / 278;
+    fiberTrail = spacing * 2.6;
+    fiberGlow = spacing * 1.65;
+    fiberCycle = Math.max(6000, ...fibers.map(({ length }) => (length + fiberTrail + spacing) / fiberSpeed));
     layoutScenes();
   }
 
@@ -307,38 +321,44 @@
 
   function drawFibers(time) {
     // A shared cycle spaces the center crossings apart even when routes differ in length.
-    const cycle = Math.max(6000, ...fibers.map(({ nodes, stepDuration }) => (nodes.length + 4) * stepDuration));
     context.save();
-    for (const [index, { nodes, centerIndex, stepDuration, tint }] of fibers.entries()) {
-      const phase = (index + 0.5) * cycle / fibers.length;
-      const start = phase - centerIndex * stepDuration;
-      const head = ((time - start + cycle) % cycle) / stepDuration;
-      const tail = head - 2.6;
+    for (const [index, { nodes, centerDistance, tint }] of fibers.entries()) {
+      const phase = (index + 0.5) * fiberCycle / fibers.length;
+      const startTime = phase - centerDistance / fiberSpeed;
+      const head = ((time - startTime + fiberCycle) % fiberCycle) * fiberSpeed;
+      const tail = head - fiberTrail;
       context.shadowColor = tint;
       context.shadowBlur = 8;
-      for (let index = Math.max(0, Math.floor(tail)); index < Math.min(nodes.length - 1, head); index++) {
-        const from = nodes[index];
-        const to = nodes[index + 1];
-        const start = clamp(tail - index);
-        const end = clamp(head - index);
+      for (let step = 1; step < nodes.length; step++) {
+        const from = nodes[step - 1];
+        const to = nodes[step];
+        if (to.distance <= tail) continue;
+        if (from.distance >= head) break;
+        const length = to.distance - from.distance;
+        const start = clamp((tail - from.distance) / length);
+        const end = clamp((head - from.distance) / length);
         const x1 = mix(from.x, to.x, start);
         const y1 = mix(from.y, to.y, start);
         const x2 = mix(from.x, to.x, end);
         const y2 = mix(from.y, to.y, end);
-        const intensity = clamp(1 - (head - index - end) / 2.6);
         const gradient = context.createLinearGradient(x1, y1, x2, y2);
-        gradient.addColorStop(0, tint + '08');
-        gradient.addColorStop(1, tint + 'c0');
-        context.globalAlpha = intensity * 0.72;
+        for (const [stop, fraction] of [start, end].entries()) {
+          const distance = from.distance + fraction * length;
+          const opacity = Math.round(192 * clamp((distance - tail) / fiberTrail));
+          gradient.addColorStop(stop, tint + opacity.toString(16).padStart(2, '0'));
+        }
+        context.globalAlpha = 0.72;
         context.strokeStyle = gradient;
         context.lineWidth = 1;
         line(x1, y1, x2, y2);
       }
-      for (let index = Math.max(0, Math.floor(head - 2)); index <= Math.min(nodes.length - 1, head + 1); index++) {
-        const glow = ease(clamp(1 - Math.abs(head - index) / 1.65));
+      for (const node of nodes) {
+        const gap = Math.abs(head - node.distance);
+        if (gap >= fiberGlow) continue;
+        const glow = ease(1 - gap / fiberGlow);
         context.globalAlpha = glow * 0.92;
         context.fillStyle = tint;
-        square(nodes[index].x, nodes[index].y, mix(1.3, 4.1, glow));
+        square(node.x, node.y, mix(1.3, 4.1, glow));
       }
     }
     context.restore();
