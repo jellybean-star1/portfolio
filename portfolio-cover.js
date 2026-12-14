@@ -333,10 +333,11 @@
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time);
       const progress = clamp((time - scene.prismStart) / (sceneDuration - scene.prismStart));
-      prism = ease(progress);
+      prism = ease(clamp(progress / 0.65));
       if (progress > 0) {
-        const zoom = 1 + 0.18 * prism;
-        context.translate(width / 2, height / 2);
+        const zoom = 1 + 0.18 * ease(progress);
+        const exitOffset = width * progress ** 3;
+        context.translate(width / 2 - exitOffset, height / 2);
         context.scale(zoom, zoom);
         context.translate(-width / 2, -height / 2);
       }
