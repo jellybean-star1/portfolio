@@ -37,6 +37,9 @@
   const color = '#f7f4ee';
   const turnDuration = 3200;
   const sceneDuration = 380;
+  const prismDuration = 36;
+  const slideDuration = 52;
+  const slideStart = sceneDuration - slideDuration;
   const sequenceDuration = 1000;
   const playbackDuration = 3000;
   const prismPink = '#ff8bcc';
@@ -328,8 +331,8 @@
     return mask;
   }
 
-  function drawLetters(scene, time, transition) {
-    const prism = ease(clamp(transition / 0.65));
+  function drawLetters(scene, time) {
+    const prism = scene.final ? 0 : ease(clamp((time - scene.prismStart) / prismDuration));
     if (!scene.final) {
       for (const letter of scene.letters) drawApproach(letter, time);
     }
@@ -393,10 +396,10 @@
     context.restore();
   }
 
-  function drawPanel(scene, time, sceneTime = 0, offset = 0, transition = 0) {
+  function drawPanel(scene, time, sceneTime = 0, offsetX = 0, offsetY = 0) {
     context.save();
-    if (offset !== 0) {
-      context.translate(offset, 0);
+    if (offsetX !== 0 || offsetY !== 0) {
+      context.translate(offsetX, offsetY);
       context.beginPath();
       context.rect(0, 0, width, height);
       context.clip();
@@ -411,7 +414,7 @@
     context.fill();
 
     if (!motion.matches && (!scene || scene.final)) drawFibers(time);
-    if (scene) drawLetters(scene, sceneTime, transition);
+    if (scene) drawLetters(scene, sceneTime);
     context.globalAlpha = 1;
     drawCenter(width / 2, height / 2, time);
     context.restore();
@@ -435,10 +438,13 @@
     const index = Math.min(scenes.length - 1, Math.floor(elapsed / sceneDuration));
     const scene = scenes[index];
     const sceneTime = elapsed - scene.start;
-    const transition = scene.final ? 0 : clamp((sceneTime - scene.prismStart) / (sceneDuration - scene.prismStart));
-    const offset = -width * ease(transition);
-    drawPanel(scene, time, sceneTime, offset, transition);
-    if (transition > 0) drawPanel(scenes[index + 1], time, 0, width + offset);
+    const slide = scene.final ? 0 : ease(clamp((sceneTime - slideStart) / slideDuration));
+    const slideWidth = index === 0 ? width : 0;
+    const slideHeight = index === 1 ? height : 0;
+    const offsetX = -slideWidth * slide;
+    const offsetY = -slideHeight * slide;
+    drawPanel(scene, time, sceneTime, offsetX, offsetY);
+    if (slide > 0) drawPanel(scenes[index + 1], time, 0, slideWidth + offsetX, slideHeight + offsetY);
   }
 
   function resize() {
