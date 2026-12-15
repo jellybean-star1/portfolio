@@ -585,7 +585,8 @@
 
   function start() {
     fiberStart = performance.now();
-    if (location.hash === '#intro') revealStart = fiberStart - revealDuration;
+    const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+    if (location.hash === '#intro' && !reloaded) revealStart = fiberStart - revealDuration;
     canvas.hidden = false;
     trigger.hidden = revealStart !== undefined;
     resize();

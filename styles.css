@@ -143,6 +143,26 @@ body {
   background: currentColor;
 }
 
+.intro-link::after {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border: 1px solid currentColor;
+  mask:
+    linear-gradient(#000 0 0) left top,
+    linear-gradient(#000 0 0) right top,
+    linear-gradient(#000 0 0) left bottom,
+    linear-gradient(#000 0 0) right bottom;
+  mask-size: 8px 8px;
+  mask-repeat: no-repeat;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .intro-link-about {
   top: 50%;
   left: 50%;
@@ -164,13 +184,18 @@ body {
   left: 70%;
 }
 
-.intro-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+@media (hover: hover) {
+  .intro-link:hover::after {
+    opacity: 0.8;
+  }
 }
 
 .intro-link:focus-visible {
   outline-color: #f7f4ee;
+}
+
+.intro-link:focus-visible::after {
+  opacity: 0.8;
 }
 
 .screen-section {
