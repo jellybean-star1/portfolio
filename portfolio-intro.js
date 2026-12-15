@@ -6,6 +6,7 @@
   const trigger = intro.querySelector('.portfolio-intro-trigger');
   const links = intro.querySelector('.portfolio-intro-links');
   const aboutLink = links.querySelector('.intro-link-about');
+  const projectSquares = Array.from(links.querySelectorAll('.intro-project-square'));
   links.hidden = true;
 
   // Each guide starts at the stroke touched by that letter's incoming line.
@@ -61,7 +62,10 @@
   const sceneDuration = slideStart + slideDuration;
   const finalLetterInterval = 88;
   const finalStrokeDuration = 648;
-  const revealDuration = 2 * sceneDuration + (characters.length - 1) * finalLetterInterval + finalStrokeDuration;
+  const subtitleOverlap = 180;
+  const subtitleFadeDuration = 540;
+  const revealDuration = 2 * sceneDuration + (characters.length - 1) * finalLetterInterval
+    + finalStrokeDuration - subtitleOverlap + subtitleFadeDuration;
   const fiberColors = ['#a2f1ff', '#adaaff'];
   const centerGlowColors = [fiberColors[0], '#ff8bcc', '#f9f7dd'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -78,6 +82,8 @@
   let lockAmount = 0;
   let hovering = false;
   let revealStart;
+  let projectFiberStart = 0;
+  let projectFibers = [];
   let focusMenuOnReveal = false;
   let inView = false;
   let fibers = [];
@@ -134,6 +140,36 @@
       nodes.push({ ...point, distance: (previous?.distance ?? 0) + step });
     }
     return nodes;
+  }
+
+  function layoutProjectFibers() {
+    const viewport = canvas.getBoundingClientRect();
+    const points = projectSquares.map(marker => {
+      const bounds = marker.getBoundingClientRect();
+      return {
+        marker,
+        x: bounds.left + bounds.width / 2 - viewport.left,
+        y: bounds.top + bounds.height / 2 - viewport.top,
+      };
+    });
+    const [first, middle, last] = points;
+    const center = { x: width / 2, y: height / 2 };
+    const stacked = Math.abs(first.x - last.x) < 1;
+    if (stacked) {
+      for (const point of points) point.x = center.x;
+      projectFibers = [{ nodes: measureRoute([center, ...points, { x: center.x, y: height }]), offset: 0, tint: fiberColors[0] }];
+    } else {
+      for (const point of points) point.y = middle.y;
+      middle.x = center.x;
+      const bend = { x: center.x, y: middle.y };
+      projectFibers = [
+        { nodes: measureRoute([center, middle, last, { x: width, y: middle.y }]), offset: 0, tint: fiberColors[0] },
+        { nodes: measureRoute([bend, first, { x: 0, y: first.y }]), offset: middle.y - center.y, tint: fiberColors[1] },
+      ];
+    }
+    for (const { nodes, tint } of projectFibers) {
+      for (const { marker } of nodes) marker?.style.setProperty('--fiber-tint', tint);
+    }
   }
 
   function layoutScenes(grid) {
@@ -410,7 +446,7 @@
     }
   }
 
-  function drawFiber(nodes, tint, head, zoom, closeup = false) {
+  function drawFiber(nodes, tint, head, zoom, closeup = false, showNodes = true) {
     const trail = fiberTrail * (closeup ? 1.4 : 1);
     const tail = head - trail;
     context.save();
@@ -439,7 +475,7 @@
       context.strokeStyle = gradient;
       line(x1, y1, x2, y2);
     }
-    for (const node of nodes) {
+    for (const node of showNodes ? nodes : []) {
       const gap = Math.abs(head - node.distance);
       if (gap >= fiberGlow) continue;
       const glow = ease(1 - gap / fiberGlow);
@@ -450,14 +486,25 @@
     context.restore();
   }
 
+  function drawProjectFibers(time) {
+    const position = ((time - projectFiberStart) % fiberCycle) * fiberSpeed;
+    for (const { nodes, offset, tint } of projectFibers) {
+      const head = motion.matches ? -1 : position - offset;
+      if (head > 0) drawFiber(nodes, tint, head, 1, true, false);
+      for (const { distance, marker } of nodes) {
+        const lit = head >= distance && head - distance < fiberTrail * 0.55;
+        marker?.toggleAttribute('data-lit', lit);
+      }
+    }
+  }
+
   function drawScene(scene, time, sceneTime, zoom = 1, view) {
     context.strokeStyle = color;
     if (!motion.matches) drawFibers(time, zoom);
     if (scene) drawLetters(scene, sceneTime, zoom, view);
     if (scene?.final) {
-      const fadeDuration = 180;
-      const subtitleStart = scene.letters.at(-1).traceEnd - fadeDuration;
-      const progress = clamp((sceneTime - subtitleStart) / fadeDuration);
+      const subtitleStart = scene.letters.at(-1).traceEnd - subtitleOverlap;
+      const progress = clamp((sceneTime - subtitleStart) / subtitleFadeDuration);
       if (progress > 0) {
         context.globalAlpha = ease(progress);
         context.fillStyle = '#fff';
@@ -532,9 +579,13 @@
     if (slide > 0) drawPanel(scenes[index + 1], time, 0, height + offsetY);
 
     if (links.hidden && elapsed >= revealDuration) {
+      links.toggleAttribute('data-appear', revealStart >= fiberStart);
       links.hidden = false;
+      projectFiberStart = time;
+      layoutProjectFibers();
       if (focusMenuOnReveal) aboutLink.focus({ preventScroll: true });
     }
+    if (!links.hidden) drawProjectFibers(time);
   }
 
   function resize() {
@@ -545,6 +596,7 @@
     canvas.height = Math.round(height * density);
     context.setTransform(density, 0, 0, density, 0, 0);
     buildGrid();
+    if (!links.hidden) layoutProjectFibers();
     draw(performance.now());
   }
 
