@@ -34,7 +34,7 @@
     ripple: 17.02,
     finish: 19.24,
   };
-  const stillFrames = [2.4, 6.42, 7.74, 11.6, 14.85, 17.88];
+  const stillFrames = [6.42, 7.74, 11.6, 14.85, 17.88];
   const stillDuration = 1.35;
 
   const branches = [
@@ -354,7 +354,10 @@
 
   function update(now) {
     const elapsed = Math.max(0, (now - startedAt) / 1000);
-    const timelineTime = playStills ? (stillFrames[Math.floor(elapsed / stillDuration)] ?? phases.finish) : elapsed;
+    const timeAfterOpening = elapsed - phases.thoughts;
+    const timelineTime = playStills && timeAfterOpening >= 0
+      ? (stillFrames[Math.floor(timeAfterOpening / stillDuration)] ?? phases.finish)
+      : elapsed;
     if (timelineTime === lastFrameTime) return;
     lastFrameTime = timelineTime;
     render(timelineTime);
@@ -410,8 +413,7 @@
   motion.addEventListener('change', () => {
     if (motion.matches && !playStills && startedAt !== undefined && !finished) {
       playStills = true;
-      startedAt = performance.now();
-      update(startedAt);
+      update(performance.now());
     }
   });
 })();
