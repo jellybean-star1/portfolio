@@ -369,7 +369,8 @@
   }
 
   const navigation = performance.getEntriesByType('navigation')[0]?.type;
-  if (location.hash === '#intro' && navigation !== 'reload') return;
+  const returningToMenu = new URLSearchParams(location.search).get('entry') === 'menu';
+  if (returningToMenu && navigation !== 'reload') return;
 
   links.hidden = true;
   trigger.hidden = false;

@@ -104,6 +104,7 @@ body {
   height: 56px;
   border: 0;
   background: transparent;
+  color: #fcfcfc;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -117,7 +118,20 @@ body {
   position: absolute;
   inset: calc(50% - 6px);
   border-radius: 50%;
-  background: #fcfcfc;
+  background: currentColor;
+  box-shadow:
+    -4px -2px 11px rgb(157 237 255 / 55%),
+    5px -1px 12px rgb(255 139 204 / 48%),
+    1px 5px 14px rgb(255 231 160 / 38%);
+}
+
+@keyframes intro-prism-glow {
+  to {
+    box-shadow:
+      -5px -3px 13px rgb(157 237 255 / 67%),
+      6px 0 15px rgb(255 139 204 / 60%),
+      0 6px 17px rgb(255 231 160 / 48%);
+  }
 }
 
 .portfolio-intro-links {
@@ -162,6 +176,10 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .portfolio-intro-trigger::before {
+    animation: intro-prism-glow 2.2s ease-in-out infinite alternate;
+  }
+
   .portfolio-intro[data-fade-in] .portfolio-intro-title {
     animation: intro-content-appear 540ms ease-out both;
   }
@@ -171,7 +189,7 @@ body {
   }
 }
 
-.intro-link::after {
+:is(.intro-link, .portfolio-intro-trigger)::after {
   content: "";
   position: absolute;
   top: 15px;
@@ -189,6 +207,10 @@ body {
   mask-repeat: no-repeat;
   opacity: 0;
   pointer-events: none;
+}
+
+.portfolio-intro-trigger::after {
+  top: 50%;
 }
 
 .intro-link-about {
@@ -209,7 +231,7 @@ body {
 }
 
 @media (hover: hover) {
-  .intro-link:hover::after {
+  :is(.intro-link, .portfolio-intro-trigger):hover::after {
     opacity: 0.8;
   }
 }
@@ -218,7 +240,7 @@ body {
   outline-color: #f7f4ee;
 }
 
-.intro-link:focus-visible::after {
+:is(.intro-link, .portfolio-intro-trigger):focus-visible::after {
   opacity: 0.8;
 }
 
