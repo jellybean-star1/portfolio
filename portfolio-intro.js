@@ -1,9 +1,12 @@
 (() => {
-  const canvas = document.querySelector('.portfolio-cover-canvas');
+  const canvas = document.querySelector('.portfolio-intro-canvas');
   const context = canvas?.getContext('2d');
   if (!context) return;
-  const cover = canvas.parentElement;
-  const trigger = cover.querySelector('.portfolio-cover-trigger');
+  const intro = canvas.parentElement;
+  const trigger = intro.querySelector('.portfolio-intro-trigger');
+  const links = intro.querySelector('.portfolio-intro-links');
+  const aboutLink = links.querySelector('.intro-link-about');
+  links.hidden = true;
 
   // Each guide starts at the stroke touched by that letter's incoming line.
   const penGuides = {
@@ -58,6 +61,7 @@
   const sceneDuration = slideStart + slideDuration;
   const finalLetterInterval = 88;
   const finalStrokeDuration = 648;
+  const revealDuration = 2 * sceneDuration + (characters.length - 1) * finalLetterInterval + finalStrokeDuration;
   const fiberColors = ['#a2f1ff', '#adaaff'];
   const centerGlowColors = [fiberColors[0], '#ff8bcc', '#f9f7dd'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -74,6 +78,7 @@
   let lockAmount = 0;
   let hovering = false;
   let revealStart;
+  let focusMenuOnReveal = false;
   let inView = false;
   let fibers = [];
   let fiberStart = 0;
@@ -528,6 +533,11 @@
     const offsetY = -slideHeight * slide;
     drawPanel(scene, time, sceneTime, offsetX, offsetY);
     if (slide > 0) drawPanel(scenes[index + 1], time, 0, slideWidth + offsetX, slideHeight + offsetY);
+
+    if (links.hidden && elapsed >= revealDuration) {
+      links.hidden = false;
+      if (focusMenuOnReveal) aboutLink.focus({ preventScroll: true });
+    }
   }
 
   function resize() {
@@ -564,9 +574,10 @@
     hovering = false;
     if (motion.matches) draw(performance.now());
   });
-  trigger.addEventListener('click', () => {
+  trigger.addEventListener('click', event => {
     if (revealStart !== undefined) return;
     revealStart = performance.now();
+    focusMenuOnReveal = event.detail === 0;
     lockAmount = 0;
     trigger.hidden = true;
     draw(revealStart);
@@ -574,16 +585,17 @@
 
   function start() {
     fiberStart = performance.now();
+    if (location.hash === '#intro') revealStart = fiberStart - revealDuration;
     canvas.hidden = false;
-    trigger.hidden = false;
+    trigger.hidden = revealStart !== undefined;
     resize();
-    cover.dataset.animated = '';
+    intro.dataset.animated = '';
     new ResizeObserver(resize).observe(canvas);
     motion.addEventListener('change', updateAnimation);
     new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       updateAnimation();
-    }).observe(cover);
+    }).observe(intro);
   }
 
   Promise.allSettled([
