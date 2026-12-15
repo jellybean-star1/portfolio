@@ -30,6 +30,8 @@
     finish: 19.24,
   };
   const spokes = [1, 0.84, 0.91, 1.14, 1.02, 1.04, 1, 0.93, 0.95, 0.98, 1.06, 0.94];
+  const stillFrames = [2.4, 6.42, 7.74, 11.6, 14.85, 17.88];
+  const stillDuration = 1.35;
 
   const branches = [
     [[0, 0], [-18, -20], [-44, -31], [-78, -39], [-124, -32], [-155, -44]],
@@ -62,6 +64,8 @@
   let startedAt;
   let finished = false;
   let focusOnFinish = false;
+  let playStills = false;
+  let lastFrameTime;
 
   function setPhase(phase) {
     if (intro.dataset.phase !== phase) intro.dataset.phase = phase;
@@ -312,14 +316,14 @@
     context.globalAlpha = 1;
   }
 
-  function finish(fadeIn = true) {
+  function finish() {
     cancelAnimationFrame(frame);
     sizeObserver.disconnect();
     finished = true;
     canvas.hidden = true;
     trigger.hidden = true;
     intro.removeAttribute('aria-busy');
-    intro.toggleAttribute('data-fade-in', fadeIn);
+    intro.toggleAttribute('data-fade-in', !playStills);
     setPhase('complete');
     links.hidden = false;
     if (focusOnFinish) links.querySelector('a').focus({ preventScroll: true });
@@ -343,8 +347,16 @@
     }
   }
 
+  function update(now) {
+    const elapsed = Math.max(0, (now - startedAt) / 1000);
+    const timelineTime = playStills ? (stillFrames[Math.floor(elapsed / stillDuration)] ?? phases.finish) : elapsed;
+    if (timelineTime === lastFrameTime) return;
+    lastFrameTime = timelineTime;
+    render(timelineTime);
+  }
+
   function tick(now) {
-    render(Math.max(0, (now - startedAt) / 1000));
+    update(now);
     if (!finished) frame = requestAnimationFrame(tick);
   }
 
@@ -365,12 +377,11 @@
       const radius = Math.hypot(x, y);
       return { angle: Math.atan2(y, x), radius, delay: radius / Math.hypot(width, height) * 0.68 };
     });
-    if (startedAt !== undefined && !finished) render(Math.max(0, (performance.now() - startedAt) / 1000));
+    if (startedAt !== undefined && !finished) {
+      lastFrameTime = undefined;
+      update(performance.now());
+    }
   }
-
-  const navigation = performance.getEntriesByType('navigation')[0]?.type;
-  const returningToMenu = new URLSearchParams(location.search).get('entry') === 'menu';
-  if (returningToMenu && navigation !== 'reload') return;
 
   links.hidden = true;
   trigger.hidden = false;
@@ -378,23 +389,24 @@
   const sizeObserver = new ResizeObserver(resize);
   sizeObserver.observe(intro);
 
-  document.fonts.load(`500 48px ${fontFamily}`, 'THOUGHTS BECOME ACTIONS CONNECTIONS').catch(() => {});
+  document.fonts?.load(`500 48px ${fontFamily}`, 'THOUGHTS BECOME ACTIONS CONNECTIONS').catch(() => {});
   trigger.addEventListener('click', event => {
     focusOnFinish = event.detail === 0;
-    if (motion.matches) {
-      finish(false);
-      return;
-    }
+    playStills = motion.matches;
     trigger.hidden = true;
     canvas.hidden = false;
     intro.setAttribute('aria-busy', 'true');
     resize();
     startedAt = performance.now();
-    render(0);
+    update(startedAt);
     frame = requestAnimationFrame(tick);
   }, { once: true });
 
   motion.addEventListener('change', () => {
-    if (motion.matches && startedAt !== undefined && !finished) finish(false);
+    if (motion.matches && !playStills && startedAt !== undefined && !finished) {
+      playStills = true;
+      startedAt = performance.now();
+      update(startedAt);
+    }
   });
 })();
