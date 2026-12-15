@@ -120,17 +120,23 @@ body {
   border-radius: 50%;
   background: currentColor;
   box-shadow:
-    -4px -2px 11px rgb(157 237 255 / 55%),
-    5px -1px 12px rgb(255 139 204 / 48%),
-    1px 5px 14px rgb(255 231 160 / 38%);
+    -6px -3px 15px rgb(157 237 255 / 55%),
+    6px -2px 17px rgb(255 139 204 / 48%),
+    1px 7px 17px rgb(255 231 160 / 38%),
+    -12px -7px 31px 10px rgb(157 237 255 / 23%),
+    12px -5px 35px 10px rgb(255 139 204 / 21%),
+    0 12px 37px 10px rgb(255 231 160 / 18%);
 }
 
 @keyframes intro-prism-glow {
   to {
     box-shadow:
-      -5px -3px 13px rgb(157 237 255 / 67%),
-      6px 0 15px rgb(255 139 204 / 60%),
-      0 6px 17px rgb(255 231 160 / 48%);
+      -7px -4px 18px rgb(157 237 255 / 67%),
+      8px -1px 20px rgb(255 139 204 / 57%),
+      1px 8px 21px rgb(255 231 160 / 47%),
+      -14px -8px 38px 13px rgb(157 237 255 / 28%),
+      14px -5px 40px 13px rgb(255 139 204 / 25%),
+      0 14px 42px 13px rgb(255 231 160 / 22%);
   }
 }
 

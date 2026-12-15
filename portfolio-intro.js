@@ -14,10 +14,15 @@
   const turn = Math.PI * 2;
   const top = -Math.PI / 2;
   const fontFamily = 'Alexandria, sans-serif';
+  const spokeCount = 12;
+  const spokeDuration = 0.12;
+  const spokesEnd = spokeCount * spokeDuration;
+  const scanStart = spokesEnd + 0.46;
+  const scanTurnDuration = 0.95;
   const phases = {
-    scan: 1.62,
-    fill: 3.56,
-    thoughts: 4.75,
+    scan: scanStart,
+    fill: scanStart + 2 * scanTurnDuration,
+    thoughts: scanStart + 3 * scanTurnDuration,
     replace: 6.48,
     invert: 7.12,
     exit: 8.26,
@@ -29,7 +34,6 @@
     ripple: 17.02,
     finish: 19.24,
   };
-  const spokes = [1, 0.84, 0.91, 1.14, 1.02, 1.04, 1, 0.93, 0.95, 0.98, 1.06, 0.94];
   const stillFrames = [2.4, 6.42, 7.74, 11.6, 14.85, 17.88];
   const stillDuration = 1.35;
 
@@ -102,37 +106,38 @@
     const cy = height / 2;
     const filling = between(time, fill, thoughts);
     const radius = Math.min(208, height * 0.231, width * 0.34);
+    const scanning = time >= scan && time < fill;
+    const sweep = (time - scan) / scanTurnDuration;
     paint(dark);
-    context.lineWidth = 1;
-    for (const [index, extent] of spokes.entries()) {
-      const growth = easeOut(between(time, index * 0.113, index * 0.113 + 0.34));
+    context.lineWidth = scanning ? 2 : 1;
+    context.lineCap = 'round';
+    for (let index = 0; index < spokeCount; index++) {
+      const growth = easeOut(between(time, index * spokeDuration, (index + 1) * spokeDuration));
       if (!growth) continue;
-      const angle = top + index / spokes.length * turn;
-      const sweep = between(time, scan, fill) * 2;
-      const distance = (sweep - index / spokes.length + 2) % 1;
-      const shade = time >= scan && time < fill && distance < 0.48
-        ? Math.round(mix(92, 252, smooth(distance / 0.48)))
-        : 252;
-      const reach = radius * extent * growth;
+      const angle = top + index / spokeCount * turn;
+      const distance = (sweep - index / spokeCount + 2) % 1;
+      const shade = scanning ? Math.round(mix(70, 252, (1 - distance) ** 1.5)) : 201;
+      const reach = radius * growth;
       context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
       context.beginPath();
       context.moveTo(cx, cy);
       context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
       context.stroke();
     }
+    context.lineCap = 'butt';
     dot(cx, cy, 6);
     const labelY = Math.min(height - 30, cy + radius + height * 0.106);
-    const labelAlpha = smooth(between(time, 1.15, 1.7)) * (1 - smooth(filling * 3));
+    const labelAlpha = smooth(between(time, spokesEnd, scan)) * (1 - smooth(filling * 3));
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
 
     if (filling > 0) {
-      const sector = filling * spokes.length;
-      const sweep = (Math.floor(sector) + smooth(sector % 1)) / spokes.length;
+      const sector = filling * spokeCount;
+      const sectorSweep = (Math.floor(sector) + smooth(sector % 1)) / spokeCount;
       context.globalAlpha = 1;
       context.fillStyle = white;
       context.beginPath();
       context.moveTo(cx, cy);
-      context.arc(cx, cy, Math.hypot(width, height), top, top + turn * sweep);
+      context.arc(cx, cy, Math.hypot(width, height), top, top + turn * sectorSweep);
       context.closePath();
       context.fill();
     }
