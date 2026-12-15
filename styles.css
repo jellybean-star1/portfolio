@@ -259,6 +259,7 @@ body {
   font-size: 14px;
   font-weight: 600;
   text-align: center;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
@@ -411,10 +412,13 @@ body {
   margin-bottom: 8px;
 }
 
+.about-contact p {
+  font-size: 14px;
+}
+
 .about-contact a {
   color: var(--pink-focus);
   font-weight: 600;
-  font-size: 14px;
 }
 
 /* 1. 600px 이하 좁은 폭 배치 전환 규칙 */
