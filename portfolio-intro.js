@@ -2,654 +2,398 @@
   const canvas = document.querySelector('.portfolio-intro-canvas');
   const context = canvas?.getContext('2d');
   if (!context) return;
+
   const intro = canvas.parentElement;
   const trigger = intro.querySelector('.portfolio-intro-trigger');
   const links = intro.querySelector('.portfolio-intro-links');
-  const aboutLink = links.querySelector('.intro-link-about');
-  const projectSquares = Array.from(links.querySelectorAll('.intro-project-square'));
-  links.hidden = true;
-
-  // Each guide starts at the stroke touched by that letter's incoming line.
-  const penGuides = {
-    S: [[[0, 8.45], [1.25, 8.95], [2.8, 9.28], [4.85, 9.33], [6.85, 8.95], [8.45, 7.95],
-      [8.6, 6.65], [7.65, 5.7], [5, 5], [2.3, 4.15], [1.25, 3.1], [1.42, 1.88], [2.85, 0.97],
-      [4.85, 0.65], [7, 0.93], [9.2, 1.8]]],
-    T: [[[0, 0], [0.5, 0.58], [10, 0.58]], [[5, 0.58], [5, 10]]],
-    A: [[[0, 10], [4.75, 0.55], [5.25, 0.55], [10, 10]], [[2.15, 6.9], [7.85, 6.9]]],
-    R: [[[0, 10], [0.82, 9.1], [0.82, 0.7], [6.7, 0.7], [8.3, 1.3], [8.95, 2.65],
-      [8.2, 4.2], [6.6, 5.35], [0.82, 6.15]], [[6.05, 5.75], [9.55, 10]]],
-    P: [[[0.1, 10], [0.82, 9.1], [0.82, 0.7], [6.7, 0.7], [8.3, 1.3], [9, 2.65],
-      [8.5, 4.35], [6.85, 5.65], [0.82, 6.15]]],
-    O: [[[1.8, 1.3], [2.8, 1.15], [5, 0.65], [7.2, 1.15], [8.7, 2.55], [9.3, 5], [8.7, 7.45],
-      [7.2, 8.85], [5, 9.35], [2.8, 8.85], [1.3, 7.45], [0.7, 5], [1.3, 2.55], [2.8, 1.15]]],
-    I: [[[0, 0], [5, 0.72], [5, 10]]],
-    N: [[[0.1, 10], [0.78, 9.15], [0.78, 0.75], [9.2, 9.25], [9.2, 0]]],
-  };
-  const fontFamily = 'Alexandria, sans-serif';
-  const referenceFontSize = 268;
-  const titleFont = `500 ${referenceFontSize}px ${fontFamily}`;
-  const subtitleFont = size => `300 ${size}px ${fontFamily}`;
-  const referenceWidth = 1440;
-  const referenceHeight = 900;
-  const referenceLetters = [
-    { baseline: 727, origin: [0, 848] },
-    { baseline: 727, origin: [466, 0], axis: 'vertical' },
-    { baseline: 365, origin: [0, 364], axis: 'horizontal' },
-    { baseline: 365, origin: [899, 900], axis: 'vertical' },
-    { baseline: 365, origin: [1417, 0] },
-    { baseline: 370, origin: [252, 900], axis: 'vertical' },
-    { baseline: 370, origin: [808, 0] },
-    { baseline: 745, origin: [0, 558], axis: 'horizontal' },
-    { baseline: 745, origin: [828, 900], axis: 'vertical' },
-    { baseline: 745, origin: [1440, 293] },
-  ];
-  // The first pair in each word draws before its final three letters.
-  const shotDuration = 1520;
-  const lineStarts = [0, 220, shotDuration, shotDuration + 120, shotDuration + 240];
-  const incomingLineDuration = 500;
-  const incomingStrokeDuration = 300;
-  const incomingRetractDuration = 430;
-  const title = 'START POINT';
-  const subtitle = 'The First Signal Within';
-  const titleSize = 80;
-  const subtitleSize = 46;
-  const wordBreak = title.indexOf(' ');
-  const characters = title.replace(' ', '');
-  const color = '#f7f4ee';
-  const turnDuration = 3200;
-  const slideStart = 2 * shotDuration;
-  const slideDuration = 240;
-  const sceneDuration = slideStart + slideDuration;
-  const finalLetterInterval = 88;
-  const finalStrokeDuration = 648;
-  const subtitleOverlap = 180;
-  const subtitleFadeDuration = 540;
-  const revealDuration = 2 * sceneDuration + (characters.length - 1) * finalLetterInterval
-    + finalStrokeDuration - subtitleOverlap + subtitleFadeDuration;
-  const fiberColors = ['#a2f1ff', '#adaaff'];
-  const centerGlowColors = [fiberColors[0], '#ff8bcc', '#f9f7dd'];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const clamp = value => Math.max(0, Math.min(1, value));
-  const mix = (from, to, fraction) => from + (to - from) * fraction;
-  const ease = value => value * value * (3 - 2 * value);
-  let density = 1;
+  const dark = '#161616';
+  const black = '#000';
+  const white = '#fcfcfc';
+  const turn = Math.PI * 2;
+  const top = -Math.PI / 2;
+  const fontFamily = 'Alexandria, sans-serif';
+  const phases = {
+    scan: 1.62,
+    fill: 3.56,
+    thoughts: 4.75,
+    replace: 6.48,
+    invert: 7.12,
+    exit: 8.26,
+    return: 9.48,
+    grid: 10.36,
+    swirl: 11.86,
+    bloom: 13.22,
+    follow: 15.08,
+    ripple: 17.02,
+    finish: 19.24,
+  };
+  const spokes = [1, 0.84, 0.91, 1.14, 1.02, 1.04, 1, 0.93, 0.95, 0.98, 1.06, 0.94];
+
+  const branches = [
+    [[0, 0], [-18, -20], [-44, -31], [-78, -39], [-124, -32], [-155, -44]],
+    [[-44, -31], [-71, -66], [-101, -84], [-140, -87]],
+    [[-71, -66], [-92, -108], [-126, -130]],
+    [[-18, -20], [-38, -59], [-57, -94], [-88, -132], [-98, -153]],
+    [[-38, -59], [-38, -109], [-51, -144], [-72, -174]],
+    [[0, 0], [2, -37], [-6, -77], [-4, -124], [-13, -168], [-3, -190]],
+    [[-6, -77], [15, -107], [18, -154], [35, -182]],
+    [[2, -37], [27, -51], [41, -85], [53, -124], [76, -162]],
+    [[41, -85], [73, -100], [96, -128], [107, -151]],
+    [[0, 0], [33, -24], [61, -35], [86, -53], [116, -69], [150, -91]],
+    [[86, -53], [109, -83], [132, -104]],
+    [[61, -35], [95, -33], [125, -44], [153, -56]],
+  ];
+  const clamp = number => Math.min(1, Math.max(0, number));
+  const mix = (a, b, progress) => a + (b - a) * progress;
+  const smooth = value => {
+    const p = clamp(value);
+    return p * p * (3 - 2 * p);
+  };
+  const between = (time, start, end) => clamp((time - start) / (end - start));
+  const easeOut = value => 1 - (1 - value) ** 3;
+
   let width = 0;
   let height = 0;
+  let grain = 1;
+  let grid = [];
   let frame;
-  let previousTime;
-  let rotation = 0;
-  let lockAmount = 0;
-  let hovering = false;
-  let revealStart;
-  let projectFiberStart = 0;
-  let projectFibers = [];
-  let focusMenuOnReveal = false;
-  let inView = false;
-  let fibers = [];
-  let fiberStart = 0;
-  let fiberSpeed = 0;
-  let fiberCycle = 0;
-  let fiberTrail = 0;
-  let fiberGlow = 0;
-  let scenes = [];
+  let startedAt;
+  let finished = false;
+  let focusOnFinish = false;
 
-  function buildGrid() {
-    const spacing = Math.min(72, Math.max(36, width * 0.05));
-    const columns = Math.max(1, Math.floor(width / spacing + 1e-6));
-    const rows = Math.max(1, Math.floor(height / spacing + 1e-6));
-    const originX = (width - (columns - 1) * spacing) / 2;
-    const originY = (height - (rows - 1) * spacing) / 2;
-
-    const points = Array.from({ length: columns * rows }, (_, index) => ({
-      x: originX + (index % columns) * spacing,
-      y: originY + Math.floor(index / columns) * spacing,
-    }));
-
-    const center = { x: width / 2, y: height / 2 };
-    fibers = Array.from({ length: 4 }, (_, index) => {
-      const horizontal = index < 2;
-      const forward = index % 2 === 0;
-      const steps = horizontal ? columns : rows;
-      const lanes = horizontal ? rows : columns;
-      const lane = Math.round((lanes - 1) * (forward ? 0.73 : 0.28));
-      const track = Array.from({ length: steps }, (_, step) =>
-        points[horizontal ? lane * columns + step : step * columns + lane]
-      );
-      const exitTrack = forward ? track.slice(Math.floor(steps / 2)) : track.slice(0, Math.ceil(steps / 2)).reverse();
-      const first = exitTrack[0];
-      const bend = horizontal ? { x: center.x, y: first.y } : { x: first.x, y: center.y };
-      const edge = horizontal ? { x: forward ? width : 0, y: first.y } : { x: first.x, y: forward ? height : 0 };
-      const nodes = measureRoute([center, bend, ...exitTrack, edge]);
-      return { nodes, length: nodes.at(-1).distance, tint: fiberColors[index % 2] };
-    });
-    // Keep the pace of the regular grid steps, including through longer bends.
-    fiberSpeed = spacing / 278;
-    fiberTrail = spacing * 2.6;
-    fiberGlow = spacing * 1.65;
-    fiberCycle = Math.max(6000, ...fibers.map(({ length }) => (length + fiberTrail + spacing) / fiberSpeed));
-    layoutScenes({ points, columns, rows, originY, spacing, center });
+  function setPhase(phase) {
+    if (intro.dataset.phase !== phase) intro.dataset.phase = phase;
   }
 
-  function measureRoute(route) {
-    const nodes = [];
-    for (const point of route) {
-      const previous = nodes.at(-1);
-      const step = previous ? Math.hypot(point.x - previous.x, point.y - previous.y) : 0;
-      if (previous && step === 0) continue;
-      nodes.push({ ...point, distance: (previous?.distance ?? 0) + step });
-    }
-    return nodes;
-  }
-
-  function layoutProjectFibers() {
-    const viewport = canvas.getBoundingClientRect();
-    const points = projectSquares.map(marker => {
-      const bounds = marker.getBoundingClientRect();
-      return {
-        marker,
-        x: bounds.left + bounds.width / 2 - viewport.left,
-        y: bounds.top + bounds.height / 2 - viewport.top,
-      };
-    });
-    const [first, middle, last] = points;
-    const center = { x: width / 2, y: height / 2 };
-    const stacked = Math.abs(first.x - last.x) < 1;
-    if (stacked) {
-      for (const point of points) point.x = center.x;
-      projectFibers = [{ nodes: measureRoute([center, ...points, { x: center.x, y: height }]), offset: 0, tint: fiberColors[0] }];
-    } else {
-      for (const point of points) point.y = middle.y;
-      middle.x = center.x;
-      const bend = { x: center.x, y: middle.y };
-      projectFibers = [
-        { nodes: measureRoute([center, middle, last, { x: width, y: middle.y }]), offset: 0, tint: fiberColors[0] },
-        { nodes: measureRoute([bend, first, { x: 0, y: first.y }]), offset: middle.y - center.y, tint: fiberColors[1] },
-      ];
-    }
-    for (const { nodes, tint } of projectFibers) {
-      for (const { marker } of nodes) marker?.style.setProperty('--fiber-tint', tint);
-    }
-  }
-
-  function layoutScenes(grid) {
-    context.font = titleFont;
-    const metrics = Array.from(characters, letter => context.measureText(letter));
-    const inkWidth = measure => measure.actualBoundingBoxLeft + measure.actualBoundingBoxRight;
-    const horizontalScale = width / referenceWidth;
-    const verticalScale = height / referenceHeight;
-    const scale = Math.min(1, horizontalScale, verticalScale);
-    const letterGap = 36;
-    const groupGap = 76;
-    const positions = [metrics.slice(0, wordBreak), metrics.slice(wordBreak)].flatMap(word => {
-      const ink = word.reduce((sum, metric) => sum + inkWidth(metric), 0);
-      const wordWidth = (ink + (word.length - 2) * letterGap + groupGap) * scale;
-      let left = (width - wordWidth) / 2;
-      return word.map((metric, index) => {
-        const position = left;
-        left += (inkWidth(metric) + (index === 1 ? groupGap : letterGap)) * scale;
-        return position;
-      });
-    });
-    const incoming = referenceLetters.map(({ baseline, origin, axis }, index) => {
-      const glyph = buildGlyph(characters[index], metrics[index], positions[index], baseline * verticalScale, scale);
-      const [first] = glyph.strokes[0].vertices;
-      const anchor = { x: glyph.left - glyph.pad + first.x, y: glyph.top - glyph.pad + first.y };
-      const start = lineStarts[index % lineStarts.length];
-      const arrival = start + incomingLineDuration;
-      const traceEnd = arrival + incomingStrokeDuration;
-      return {
-        ...glyph,
-        anchor,
-        origin: {
-          x: axis === 'vertical' ? anchor.x : origin[0] * horizontalScale,
-          y: axis === 'horizontal' ? anchor.y : origin[1] * verticalScale,
-        },
-        start, arrival, traceEnd, retractEnd: traceEnd + incomingRetractDuration,
-      };
-    });
-
-    context.font = titleFont;
-    const titleMetrics = context.measureText(title);
-    context.font = subtitleFont(subtitleSize);
-    const subtitleMetrics = context.measureText(subtitle);
-    const displayScale = Math.min(1, width * 0.88 / Math.max(inkWidth(titleMetrics) * titleSize / referenceFontSize, inkWidth(subtitleMetrics)));
-    const finalScale = titleSize / referenceFontSize * displayScale;
-    const titleOrigin = (width + (titleMetrics.actualBoundingBoxLeft - titleMetrics.actualBoundingBoxRight) * finalScale) / 2;
-    const baseline = height * (195 / referenceHeight);
-    context.font = titleFont;
-    const finalLetters = Array.from(characters, (letter, index) => {
-      const titleIndex = index < wordBreak ? index : index + 1;
-      const prefixWidth = context.measureText(title.slice(0, titleIndex + 1)).width;
-      const metric = metrics[index];
-      const x = titleOrigin + (prefixWidth - metric.width - metric.actualBoundingBoxLeft) * finalScale;
-      const glyph = buildGlyph(letter, metric, x, baseline, finalScale);
-      const arrival = index * finalLetterInterval;
-      return { ...glyph, arrival, traceEnd: arrival + finalStrokeDuration };
-    });
-
-    scenes = [incoming.slice(0, wordBreak), incoming.slice(wordBreak)].map(letters => ({
-      letters,
-      shots: [cameraShot(letters.slice(0, 2), grid, 1), cameraShot(letters.slice(2), grid, -1)],
-    }));
-    scenes.push({
-      letters: finalLetters,
-      final: true,
-      subtitleFont: subtitleFont(subtitleSize * displayScale),
-      subtitleX: (width + (subtitleMetrics.actualBoundingBoxLeft - subtitleMetrics.actualBoundingBoxRight) * displayScale) / 2,
-      subtitleBaseline: baseline + 62 * displayScale,
-    });
-  }
-
-  function cameraShot(letters, grid, direction) {
-    const [first] = letters;
-    const left = Math.min(...letters.map(letter => letter.left));
-    const right = Math.max(...letters.map(letter => letter.left + letter.inkWidth));
-    const top = Math.min(...letters.map(letter => letter.top));
-    const bottom = Math.max(...letters.map(letter => letter.top + letter.inkHeight));
-    const centerY = (top + bottom) / 2;
-    const startX = first.left + first.inkWidth / 2;
-    const { points, columns, rows, originY, spacing, center } = grid;
-    // Carry the pulse from the center along a grid row just outside the lettering.
-    const lane = direction === 1 ? Math.floor((top - 8 - originY) / spacing)
-      : Math.ceil((bottom + 8 - originY) / spacing);
-    const row = Math.max(0, Math.min(rows - 1, lane));
-    const rowPoints = points.slice(row * columns, (row + 1) * columns);
-    const laneY = rowPoints[0].y;
-    const laneFit = height * 0.46 / Math.abs(laneY - centerY);
-    const startZoom = Math.min(3.8, width / (first.inkWidth * 1.22), height / (first.inkHeight * 1.24), laneFit);
-    const exitTrack = rowPoints.filter(point => direction * (point.x - center.x) <= 0);
-    if (direction === 1) exitTrack.reverse();
-    const nodes = measureRoute([center, { x: center.x, y: laneY }, ...exitTrack, { x: direction === 1 ? 0 : width, y: laneY }]);
-    const distanceToView = direction * (center.x - startX) - width / (2 * startZoom);
-    const headStart = distanceToView > 0 ? Math.abs(laneY - center.y) + distanceToView
-      : Math.max(0, Math.abs(center.y - centerY) - height / (2 * startZoom));
-    return {
-      startX,
-      endX: (left + right) / 2,
-      centerY,
-      startZoom,
-      endZoom: Math.min(2.65, width / ((right - left) * 1.22), height / ((bottom - top) * 1.3), laneFit),
-      fiber: { nodes, headStart, tint: fiberColors[direction === 1 ? 0 : 1] },
-    };
-  }
-
-  function buildGlyph(letter, metrics, x, baseline, scale) {
-    const inkWidth = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
-    const inkHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
-    const glyphWidth = inkWidth * scale;
-    const glyphHeight = inkHeight * scale;
-    const y = baseline - metrics.actualBoundingBoxAscent * scale;
-    const pad = 2;
-    const bitmapWidth = Math.max(1, Math.ceil((glyphWidth + 2 * pad) * density));
-    const bitmapHeight = Math.max(1, Math.ceil((glyphHeight + 2 * pad) * density));
-    const renderWidth = bitmapWidth / density;
-    const renderHeight = bitmapHeight / density;
-    const bitmap = document.createElement('canvas');
-    bitmap.width = bitmapWidth;
-    bitmap.height = bitmapHeight;
-    const ink = bitmap.getContext('2d');
-    ink.setTransform(density * scale, 0, 0, density * scale, pad * density, pad * density);
-    ink.font = titleFont;
-    ink.fillStyle = '#fff';
-    ink.fillText(letter, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
-
-    const mask = document.createElement('canvas');
-    mask.width = bitmapWidth;
-    mask.height = bitmapHeight;
-    const brush = mask.getContext('2d');
-    brush.setTransform(density, 0, 0, density, 0, 0);
-    brush.lineCap = 'round';
-    brush.lineJoin = 'round';
-    brush.lineWidth = Math.max(1, glyphHeight * 0.30);
-
-    const strokes = penGuides[letter].map(path => {
-      const vertices = path.map(([x, y]) => ({
-        x: pad + x / 10 * glyphWidth,
-        y: pad + y / 10 * glyphHeight,
-      }));
-      const lengths = vertices.slice(1).map((vertex, i) =>
-        Math.hypot(vertex.x - vertices[i].x, vertex.y - vertices[i].y)
-      );
-      return { vertices, lengths, length: lengths.reduce((total, length) => total + length, 0) };
-    });
-    const penLift = glyphHeight * 0.1;
-    const travel = strokes.reduce((total, stroke) => total + stroke.length, 0) + penLift * (strokes.length - 1);
-    return {
-      bitmap, mask, brush, renderWidth, renderHeight, pad, strokes, penLift, travel,
-      left: x, top: y, inkWidth: glyphWidth, inkHeight: glyphHeight,
-    };
-  }
-
-  function square(x, y, size) {
-    context.fillRect(x - size / 2, y - size / 2, size, size);
-  }
-
-  function line(x1, y1, x2, y2) {
-    context.beginPath();
-    context.moveTo(x1, y1);
-    context.lineTo(x2, y2);
-    context.stroke();
-  }
-
-  function drawCenter(x, y, time) {
-    const lock = ease(lockAmount);
-    const size = 6 + lock * 5;
-    const glowRadius = size * 2.6;
-
-    context.save();
-    context.translate(x, y);
-    context.rotate(rotation);
-    context.globalAlpha = motion.matches ? 0.78 : 0.78 + 0.12 * Math.sin(time / 720);
-    for (const [index, tint] of centerGlowColors.entries()) {
-      const angle = index * Math.PI * 2 / 3;
-      const glowX = Math.cos(angle) * size * 0.7;
-      const glowY = Math.sin(angle) * size * 0.7;
-      const halo = context.createRadialGradient(glowX, glowY, 0, glowX, glowY, glowRadius);
-      halo.addColorStop(0, tint + '58');
-      halo.addColorStop(0.45, tint + '20');
-      halo.addColorStop(1, tint + '00');
-      context.fillStyle = halo;
-      context.fillRect(glowX - glowRadius, glowY - glowRadius, glowRadius * 2, glowRadius * 2);
-    }
+  function paint(color) {
     context.globalAlpha = 1;
-    context.fillStyle = '#fff';
-    square(0, 0, size);
-    context.restore();
+    context.fillStyle = color;
+    context.fillRect(0, 0, width, height);
+  }
 
-    if (lock === 0) return;
-    context.globalAlpha = 0.8 * lock;
+  function dot(x, y, radius, color = white, alpha = 1) {
+    if (alpha <= 0 || radius <= 0) return;
+    context.globalAlpha = alpha;
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(x, y, radius, 0, turn);
+    context.fill();
+  }
+
+  function words(text, x, y, color, size, align, alpha = 1) {
+    if (alpha <= 0) return;
+    context.globalAlpha = alpha;
+    context.fillStyle = color;
+    context.font = `500 ${size}px ${fontFamily}`;
+    context.textAlign = align;
+    context.textBaseline = 'middle';
+    context.fillText(text, x, y);
+  }
+
+  function drawConnecting(time) {
+    const { scan, fill, thoughts } = phases;
+    const cx = width / 2;
+    const cy = height / 2;
+    const filling = between(time, fill, thoughts);
+    const radius = Math.min(208, height * 0.231, width * 0.34);
+    paint(dark);
     context.lineWidth = 1;
-    const reticleRadius = mix(26, 18, lock);
-    for (const horizontal of [-1, 1]) {
-      for (const vertical of [-1, 1]) {
-        const cornerX = x + horizontal * reticleRadius;
-        const cornerY = y + vertical * reticleRadius;
-        line(cornerX, cornerY, cornerX - horizontal * 8, cornerY);
-        line(cornerX, cornerY, cornerX, cornerY - vertical * 8);
-      }
-    }
-  }
-
-  function drawApproach(letter, time, zoom, view) {
-    if (time <= letter.start || time >= letter.retractEnd) return;
-    const head = ease(clamp((time - letter.start) / (letter.arrival - letter.start)));
-    const tail = ease(clamp((time - letter.traceEnd) / (letter.retractEnd - letter.traceEnd)));
-
-    const { origin, anchor } = letter;
-    // Time the visible portion of the guide from the current camera edge.
-    const dx = anchor.x - origin.x;
-    const dy = anchor.y - origin.y;
-    const enterX = dx === 0 ? 0 : ((dx > 0 ? view.left : view.right) - origin.x) / dx;
-    const enterY = dy === 0 ? 0 : ((dy > 0 ? view.top : view.bottom) - origin.y) / dy;
-    const entry = Math.max(0, enterX, enterY);
-    if (entry >= 1) return;
-    const startX = mix(origin.x, anchor.x, entry);
-    const startY = mix(origin.y, anchor.y, entry);
-    context.lineWidth = 1 / zoom;
-    context.globalAlpha = 0.88;
-    line(mix(startX, anchor.x, tail), mix(startY, anchor.y, tail),
-      mix(startX, anchor.x, head), mix(startY, anchor.y, head));
-  }
-
-  function maskedGlyph(letter, progress) {
-    if (progress === 1) return letter.bitmap;
-
-    const { brush, mask, bitmap, renderWidth, renderHeight } = letter;
-    brush.globalCompositeOperation = 'source-over';
-    brush.clearRect(0, 0, renderWidth, renderHeight);
-    let remaining = letter.travel * progress;
-    for (const { vertices, lengths, length } of letter.strokes) {
-      if (remaining <= 0) break;
-
-      brush.beginPath();
-      brush.moveTo(vertices[0].x, vertices[0].y);
-      let distance = remaining;
-      for (const [index, segment] of lengths.entries()) {
-        if (!segment) continue;
-        const from = vertices[index];
-        const to = vertices[index + 1];
-        const fraction = Math.min(1, distance / segment);
-        brush.lineTo(mix(from.x, to.x, fraction), mix(from.y, to.y, fraction));
-        distance -= segment;
-        if (distance <= 0) break;
-      }
-      brush.stroke();
-      remaining -= length + letter.penLift;
-    }
-    brush.globalCompositeOperation = 'source-in';
-    brush.drawImage(bitmap, 0, 0, renderWidth, renderHeight);
-    return mask;
-  }
-
-  function drawLetters(scene, time, zoom, view) {
-    if (view) {
-      for (const letter of scene.letters) drawApproach(letter, time, zoom, view);
-    }
-
-    for (const letter of scene.letters) {
-      const progress = clamp((time - letter.arrival) / (letter.traceEnd - letter.arrival));
-      if (progress === 0) continue;
-      const x = letter.left - letter.pad;
-      const y = letter.top - letter.pad;
-      context.globalAlpha = 1;
-      context.drawImage(maskedGlyph(letter, progress), x, y, letter.renderWidth, letter.renderHeight);
-    }
-  }
-
-  function drawFibers(time, zoom) {
-    // Stagger the pulses so each branch starts at the center in turn.
-    for (const [index, { nodes, tint }] of fibers.entries()) {
-      const phase = index * fiberCycle / fibers.length;
-      const head = ((time - fiberStart - phase + fiberCycle) % fiberCycle) * fiberSpeed;
-      drawFiber(nodes, tint, head, zoom);
-    }
-  }
-
-  function drawFiber(nodes, tint, head, zoom, closeup = false, showNodes = true) {
-    const trail = fiberTrail * (closeup ? 1.4 : 1);
-    const tail = head - trail;
-    context.save();
-    context.shadowColor = tint;
-    context.shadowBlur = closeup ? 16 : 8;
-    context.lineWidth = (closeup ? 2.2 : 1) / zoom;
-    context.globalAlpha = closeup ? 0.96 : 0.72;
-    for (let step = 1; step < nodes.length; step++) {
-      const from = nodes[step - 1];
-      const to = nodes[step];
-      if (to.distance <= tail) continue;
-      if (from.distance >= head) break;
-      const length = to.distance - from.distance;
-      const start = clamp((tail - from.distance) / length);
-      const end = clamp((head - from.distance) / length);
-      const x1 = mix(from.x, to.x, start);
-      const y1 = mix(from.y, to.y, start);
-      const x2 = mix(from.x, to.x, end);
-      const y2 = mix(from.y, to.y, end);
-      const gradient = context.createLinearGradient(x1, y1, x2, y2);
-      for (const [stop, fraction] of [start, end].entries()) {
-        const distance = from.distance + fraction * length;
-        const opacity = Math.round((closeup ? 255 : 192) * clamp((distance - tail) / trail));
-        gradient.addColorStop(stop, tint + opacity.toString(16).padStart(2, '0'));
-      }
-      context.strokeStyle = gradient;
-      line(x1, y1, x2, y2);
-    }
-    for (const node of showNodes ? nodes : []) {
-      const gap = Math.abs(head - node.distance);
-      if (gap >= fiberGlow) continue;
-      const glow = ease(1 - gap / fiberGlow);
-      context.globalAlpha = glow * 0.92;
-      context.fillStyle = tint;
-      square(node.x, node.y, closeup ? mix(2, 10, glow) / zoom : mix(1.3, 4.1, glow));
-    }
-    context.restore();
-  }
-
-  function drawProjectFibers(time) {
-    const position = ((time - projectFiberStart) % fiberCycle) * fiberSpeed;
-    for (const { nodes, offset, tint } of projectFibers) {
-      const head = motion.matches ? -1 : position - offset;
-      if (head > 0) drawFiber(nodes, tint, head, 1, true, false);
-      for (const { distance, marker } of nodes) {
-        const lit = head >= distance && head - distance < fiberTrail * 0.55;
-        marker?.toggleAttribute('data-lit', lit);
-      }
-    }
-  }
-
-  function drawScene(scene, time, sceneTime, zoom = 1, view) {
-    context.strokeStyle = color;
-    if (!motion.matches) drawFibers(time, zoom);
-    if (scene) drawLetters(scene, sceneTime, zoom, view);
-    if (scene?.final) {
-      const subtitleStart = scene.letters.at(-1).traceEnd - subtitleOverlap;
-      const progress = clamp((sceneTime - subtitleStart) / subtitleFadeDuration);
-      if (progress > 0) {
-        context.globalAlpha = ease(progress);
-        context.fillStyle = '#fff';
-        context.font = scene.subtitleFont;
-        context.fillText(subtitle, scene.subtitleX, scene.subtitleBaseline);
-      }
-    }
-  }
-
-  function drawCloseup(scene, time, sceneTime) {
-    const index = sceneTime < shotDuration ? 0 : 1;
-    const shot = scene.shots[index];
-    const shotTime = sceneTime - index * shotDuration;
-    const progress = ease(clamp(shotTime / shotDuration));
-    const zoom = mix(shot.startZoom, shot.endZoom, progress);
-    const x = mix(shot.startX, shot.endX, progress);
-    const y = shot.centerY;
-    const halfWidth = width / (2 * zoom);
-    const halfHeight = height / (2 * zoom);
-    context.save();
-    context.translate(width / 2, height / 2);
-    context.scale(zoom, zoom);
-    context.translate(-x, -y);
-    const { nodes, tint, headStart } = shot.fiber;
-    drawFiber(nodes, tint, headStart + shotTime * fiberSpeed, zoom, true);
-    drawScene(scene, time, sceneTime, zoom, {
-      left: x - halfWidth,
-      right: x + halfWidth,
-      top: y - halfHeight,
-      bottom: y + halfHeight,
-    });
-    context.restore();
-  }
-
-  function drawPanel(scene, time, sceneTime = 0, offsetY = 0) {
-    context.save();
-    if (offsetY !== 0) {
-      context.translate(0, offsetY);
+    for (const [index, extent] of spokes.entries()) {
+      const growth = easeOut(between(time, index * 0.113, index * 0.113 + 0.34));
+      if (!growth) continue;
+      const angle = top + index / spokes.length * turn;
+      const sweep = between(time, scan, fill) * 2;
+      const distance = (sweep - index / spokes.length + 2) % 1;
+      const shade = time >= scan && time < fill && distance < 0.48
+        ? Math.round(mix(92, 252, smooth(distance / 0.48)))
+        : 252;
+      const reach = radius * extent * growth;
+      context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
       context.beginPath();
-      context.rect(0, 0, width, height);
-      context.clip();
+      context.moveTo(cx, cy);
+      context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+      context.stroke();
     }
+    dot(cx, cy, 6);
+    const labelY = Math.min(height - 30, cy + radius + height * 0.106);
+    const labelAlpha = smooth(between(time, 1.15, 1.7)) * (1 - smooth(filling * 3));
+    words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
 
-    if (scene?.shots) {
-      drawCloseup(scene, time, sceneTime);
-    } else {
-      drawScene(scene, time, sceneTime);
-      drawCenter(width / 2, height / 2, time);
+    if (filling > 0) {
+      const sector = filling * spokes.length;
+      const sweep = (Math.floor(sector) + smooth(sector % 1)) / spokes.length;
+      context.globalAlpha = 1;
+      context.fillStyle = white;
+      context.beginPath();
+      context.moveTo(cx, cy);
+      context.arc(cx, cy, Math.hypot(width, height), top, top + turn * sweep);
+      context.closePath();
+      context.fill();
     }
-    context.restore();
   }
 
-  function draw(time, delta = 0) {
-    if (!width || !height) return;
-    context.clearRect(0, 0, width, height);
-    const reduced = motion.matches;
-    const locked = revealStart === undefined && hovering;
-    if (!locked && !reduced) rotation = (rotation + delta / turnDuration * Math.PI * 2) % (Math.PI * 2);
-    if (revealStart === undefined) {
-      lockAmount = mix(lockAmount, Number(locked), reduced ? 1 : 1 - Math.exp(-delta / 70));
-      drawPanel(null, time);
+  function drawStatements(time) {
+    const { thoughts, replace, invert, exit, return: returnAt } = phases;
+    const cx = width / 2;
+    const cy = height / 2;
+    const narrow = width <= 600;
+    const radius = Math.min(18, width * 0.027);
+    const gap = radius + Math.min(52, width * 0.048);
+    const preferredSize = narrow ? Math.min(19, width * 0.039) : Math.min(48, width * 0.034);
+    const longestSide = narrow ? 'THOUGHTS BECOME' : 'THOUGHTS BECOME ACTIONS';
+    context.font = `500 ${preferredSize}px ${fontFamily}`;
+    const size = preferredSize * Math.min(1, (cx - gap - 12) / context.measureText(longestSide).width);
+    const arriving = easeOut(between(time, thoughts + 0.12, thoughts + 1.58));
+    const departing = between(time, exit, returnAt);
+    const x = mix(-radius, cx, arriving) + (width * 0.58 + radius) * departing ** 2;
+    const background = time < invert ? white : black;
+    const ink = time < invert ? black : white;
+    const faded = 1 - smooth(between(time, returnAt - 0.34, returnAt));
+    const changingSides = smooth(between(time, exit, exit + 0.38));
+    const prefixOpacity = smooth(between(time, thoughts + 0.35, thoughts + 0.98))
+      * (1 - smooth(between(time, replace, invert)));
+    const suffixOpacity = smooth(between(time, invert, invert + 0.48));
+    paint(background);
+    if (arriving > 0) dot(x, cy, radius, ink, faded);
+
+    const textY = narrow ? cy + size * 0.44 : cy;
+    const actionsAlpha = smooth(between(time, thoughts + 0.28, thoughts + 0.93));
+    words('ACTIONS', x - gap, textY, ink, size, 'right', actionsAlpha * (1 - changingSides));
+    if (narrow) {
+      words('THOUGHTS BECOME', x - gap, cy - size * 0.60, ink, size, 'right', prefixOpacity);
+      words('BECOME', x + gap, cy - size * 0.60, ink, size, 'left', suffixOpacity * (1 - changingSides));
+      words('CONNECTIONS', x + gap, textY, ink, size, 'left', suffixOpacity * (1 - changingSides));
+    } else {
+      context.font = `500 ${size}px ${fontFamily}`;
+      const previousWidth = context.measureText(' ACTIONS').width;
+      words('THOUGHTS BECOME', x - gap - previousWidth, cy, ink, size, 'right', prefixOpacity);
+      words('BECOME CONNECTIONS', x + gap, cy, ink, size, 'left', suffixOpacity * (1 - changingSides));
+    }
+    words('ACTIONS BECOME CONNECTIONS', x + gap, cy, ink, size, 'left', changingSides * faded);
+  }
+
+  function drawGrid(time) {
+    const { return: returnAt, grid: gridAt, swirl, bloom } = phases;
+    const cx = width / 2;
+    const cy = height / 2;
+    const radius = Math.min(18, width * 0.033, height * 0.024);
+    paint(black);
+    if (time < gridAt) {
+      const arrival = between(time, returnAt + 0.1, gridAt);
+      const x = mix(width + radius, cx, easeOut(arrival));
+      dot(x, cy, radius, white, smooth(arrival * 4));
       return;
     }
-
-    const elapsed = reduced ? Infinity : Math.max(0, time - revealStart);
-    const index = Math.min(scenes.length - 1, Math.floor(elapsed / sceneDuration));
-    const scene = scenes[index];
-    const sceneTime = elapsed - index * sceneDuration;
-    const slide = index === 1 ? ease(clamp((sceneTime - slideStart) / slideDuration)) : 0;
-    const offsetY = -height * slide;
-    drawPanel(scene, time, sceneTime, offsetY);
-    if (slide > 0) drawPanel(scenes[index + 1], time, 0, height + offsetY);
-
-    if (links.hidden && elapsed >= revealDuration) {
-      links.toggleAttribute('data-appear', revealStart >= fiberStart);
-      links.hidden = false;
-      projectFiberStart = time;
-      layoutProjectFibers();
-      if (focusMenuOnReveal) aboutLink.focus({ preventScroll: true });
+    for (const point of grid) {
+      const opening = easeOut(between(time, gridAt + point.delay, gridAt + point.delay + 0.83));
+      const spin = smooth(between(time, swirl + point.delay * 0.74, bloom));
+      const orbit = point.angle + spin * turn * (1.23 - point.delay * 1.8);
+      const distance = point.radius * opening * (1 - spin);
+      const size = radius * (point.radius === 0 ? 1 : smooth(opening * 2));
+      dot(cx + Math.cos(orbit) * distance, cy + Math.sin(orbit) * distance,
+        size * mix(1, 0.23, spin), white, mix(1, 0.64, spin));
     }
-    if (!links.hidden) drawProjectFibers(time);
+  }
+
+  function makeNeuron() {
+    const cells = new Map();
+    const palette = [white, '#ffebb8', '#ffbd66', '#f77b55', '#7589e9'];
+    function pixel(x, y, delay, color, opacity) {
+      const gx = Math.round(x / 4);
+      const gy = Math.round(y / 4);
+      const key = `${gx},${gy}`;
+      const prior = cells.get(key);
+      if (!prior || prior.opacity < opacity) cells.set(key, { x: gx * 4, y: gy * 4, delay, color, opacity });
+    }
+
+    // A fixed seed makes the pixel texture stay in place while the camera moves.
+    let seed = 17;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let y = -26; y <= 18; y += 4) {
+      for (let x = -28; x <= 28; x += 4) {
+        const distance = Math.hypot(x / 28, (y + 4) / 23);
+        if (distance < 0.91 + random() * 0.12) {
+          pixel(x, y, distance * 0.36, random() > 0.87 ? palette[1] : white, 0.94);
+        }
+      }
+    }
+    for (const [branch, path] of branches.entries()) {
+      for (let i = 1; i < path.length; i++) {
+        const [ax, ay] = path[i - 1];
+        const [bx, by] = path[i];
+        const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 2.8);
+        for (let step = 0; step <= steps; step++) {
+          const t = step / steps;
+          const x = mix(ax, bx, t);
+          const y = mix(ay, by, t);
+          const distance = Math.hypot(x, y);
+          const delay = distance * 0.0057 + branch * 0.012;
+          pixel(x, y, delay, white, 0.93);
+          const thickness = mix(17, 3, clamp(distance / 185));
+          for (let side = 0; side < 4; side++) {
+            const spread = (random() - 0.5) * thickness * 2;
+            const tint = palette[Math.floor(random() * palette.length)];
+            pixel(x + spread, y + (random() - 0.5) * thickness, delay + 0.06, tint, 0.38 + random() * 0.46);
+          }
+          if (random() < 0.38) pixel(x + (random() - 0.5) * 62, y + (random() - 0.5) * 52,
+            delay + 0.2, palette[Math.floor(random() * palette.length)], 0.13 + random() * 0.24);
+        }
+      }
+    }
+    return Array.from(cells.values());
+  }
+
+  const neuron = makeNeuron();
+
+  function drawNeuron(time) {
+    const { bloom, follow, ripple, finish } = phases;
+    const cx = width / 2;
+    const cy = height / 2;
+    const flight = smooth(between(time, follow, ripple));
+    const passing = between(time, follow, ripple);
+    const water = between(time, ripple, finish);
+    const closing = smooth(between(time, finish - 0.8, finish));
+    const length = height * 1.06;
+    const rippleY = mix(height * 0.58, cy, closing);
+    const somaY = cy - length * flight + (rippleY - cy) * flight;
+    paint(black);
+
+    const fadingCrown = 1 - smooth(between(time, follow + 0.20, ripple - 0.2));
+    for (const cell of neuron) {
+      const opacity = smooth(between(time, bloom + cell.delay, bloom + cell.delay + 0.3)) * fadingCrown;
+      if (opacity <= 0) continue;
+      context.globalAlpha = opacity * cell.opacity;
+      context.fillStyle = cell.color;
+      context.fillRect(cx + cell.x * grain, somaY + cell.y * grain, Math.max(1.3, 3.1 * grain), Math.max(1.3, 3.1 * grain));
+    }
+    const nodeRadius = Math.min(18, width * 0.03);
+    const axon = Math.max(0, flight * length);
+    const spacing = Math.max(28, height * 0.11);
+    const stemOpacity = 1 - smooth(between(time, ripple + 0.15, finish - 0.36));
+    context.globalAlpha = stemOpacity * 0.33;
+    context.strokeStyle = white;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(cx, somaY);
+    context.lineTo(cx, somaY + axon);
+    context.stroke();
+    for (let y = 0; y < axon; y += spacing) {
+      const lead = smooth((axon - y) / (spacing * 0.65));
+      const drift = Math.sin(y / spacing * 0.58) * Math.min(7, width * 0.012);
+      dot(cx + drift, somaY + y, mix(3, nodeRadius, passing) * lead, white, stemOpacity);
+    }
+    const leadingRadius = time < ripple ? mix(6, nodeRadius, passing) : mix(nodeRadius, 3, smooth(water));
+    dot(cx, somaY + axon, leadingRadius, white);
+
+    for (let ring = 0; ring < 5; ring++) {
+      const elapsed = time - ripple - ring * 0.19;
+      if (elapsed <= 0) continue;
+      const spread = clamp(elapsed / 1.85);
+      const radius = mix(6, width * 0.78, easeOut(spread));
+      context.globalAlpha = 0.78 * (1 - smooth(spread)) * (1 - closing);
+      context.strokeStyle = white;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.ellipse(cx, rippleY, radius, radius * Math.min(0.32, height / width * 0.50), 0, 0, turn);
+      context.stroke();
+    }
+
+    if (closing) {
+      context.globalAlpha = closing;
+      context.fillStyle = dark;
+      context.fillRect(0, 0, width, height);
+      dot(cx, cy, 3, white, closing);
+    }
+    context.globalAlpha = 1;
+  }
+
+  function finish(fadeIn = true) {
+    cancelAnimationFrame(frame);
+    sizeObserver.disconnect();
+    finished = true;
+    canvas.hidden = true;
+    trigger.hidden = true;
+    intro.removeAttribute('aria-busy');
+    intro.toggleAttribute('data-fade-in', fadeIn);
+    setPhase('complete');
+    links.hidden = false;
+    if (focusOnFinish) links.querySelector('a').focus({ preventScroll: true });
+  }
+
+  function render(time) {
+    if (time >= phases.finish) {
+      finish();
+    } else if (time < phases.thoughts) {
+      setPhase(time < phases.scan ? 'spokes' : time < phases.fill ? 'connecting' : 'fill');
+      drawConnecting(time);
+    } else if (time < phases.return) {
+      setPhase(time < phases.invert ? 'thoughts' : 'connections');
+      drawStatements(time);
+    } else if (time < phases.bloom) {
+      setPhase(time < phases.grid ? 'return' : time < phases.swirl ? 'grid' : 'swirl');
+      drawGrid(time);
+    } else {
+      setPhase(time < phases.follow ? 'neuron' : time < phases.ripple ? 'axon' : 'ripple');
+      drawNeuron(time);
+    }
+  }
+
+  function tick(now) {
+    render(Math.max(0, (now - startedAt) / 1000));
+    if (!finished) frame = requestAnimationFrame(tick);
   }
 
   function resize() {
-    ({ width, height } = canvas.getBoundingClientRect());
+    const bounds = intro.getBoundingClientRect();
+    ({ width, height } = bounds);
     if (!width || !height) return;
-    density = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * density);
-    canvas.height = Math.round(height * density);
-    context.setTransform(density, 0, 0, density, 0, 0);
-    buildGrid();
-    if (!links.hidden) layoutProjectFibers();
-    draw(performance.now());
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    grain = Math.min(width / 405, height / 450, 1.65);
+    const columns = width <= 600 ? 5 : 11;
+    const rows = width <= 600 ? 7 : 5;
+    grid = Array.from({ length: rows * columns }, (_, index) => {
+      const x = (index % columns / (columns - 1) - 0.5) * width * 0.92;
+      const y = (Math.floor(index / columns) / (rows - 1) - 0.5) * height * 0.70;
+      const radius = Math.hypot(x, y);
+      return { angle: Math.atan2(y, x), radius, delay: radius / Math.hypot(width, height) * 0.68 };
+    });
+    if (startedAt !== undefined && !finished) render(Math.max(0, (performance.now() - startedAt) / 1000));
   }
 
-  function tick(time) {
-    const delta = Math.max(0, Math.min(64, time - (previousTime ?? time)));
-    previousTime = time;
-    draw(time, delta);
-    frame = requestAnimationFrame(tick);
-  }
+  const navigation = performance.getEntriesByType('navigation')[0]?.type;
+  if (location.hash === '#intro' && navigation !== 'reload') return;
 
-  function updateAnimation() {
-    cancelAnimationFrame(frame);
-    previousTime = undefined;
-    draw(performance.now());
-    if (inView && !motion.matches) frame = requestAnimationFrame(tick);
-  }
+  links.hidden = true;
+  trigger.hidden = false;
+  setPhase('idle');
+  const sizeObserver = new ResizeObserver(resize);
+  sizeObserver.observe(intro);
 
-  trigger.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch') return;
-    hovering = true;
-    if (motion.matches) draw(performance.now());
-  });
-  trigger.addEventListener('pointerleave', () => {
-    hovering = false;
-    if (motion.matches) draw(performance.now());
-  });
+  document.fonts.load(`500 48px ${fontFamily}`, 'THOUGHTS BECOME ACTIONS CONNECTIONS').catch(() => {});
   trigger.addEventListener('click', event => {
-    if (revealStart !== undefined) return;
-    revealStart = performance.now();
-    focusMenuOnReveal = event.detail === 0;
-    lockAmount = 0;
+    focusOnFinish = event.detail === 0;
+    if (motion.matches) {
+      finish(false);
+      return;
+    }
     trigger.hidden = true;
-    draw(revealStart);
-  });
-
-  function start() {
-    fiberStart = performance.now();
-    const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-    if (location.hash === '#intro' && !reloaded) revealStart = fiberStart - revealDuration;
     canvas.hidden = false;
-    trigger.hidden = revealStart !== undefined;
+    intro.setAttribute('aria-busy', 'true');
     resize();
-    intro.dataset.animated = '';
-    new ResizeObserver(resize).observe(canvas);
-    motion.addEventListener('change', updateAnimation);
-    new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-      updateAnimation();
-    }).observe(intro);
-  }
+    startedAt = performance.now();
+    render(0);
+    frame = requestAnimationFrame(tick);
+  }, { once: true });
 
-  Promise.allSettled([
-    document.fonts.load(titleFont, title),
-    document.fonts.load(subtitleFont(subtitleSize), subtitle),
-  ]).then(start);
+  motion.addEventListener('change', () => {
+    if (motion.matches && startedAt !== undefined && !finished) finish(false);
+  });
 })();

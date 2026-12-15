@@ -63,7 +63,7 @@ body {
   position: absolute;
   inset: 13% 0 auto;
   font-family: "Alexandria", sans-serif;
-  font-size: min(80px, 13vw);
+  font-size: min(80px, 13vw, 12dvh);
   font-weight: 500;
   line-height: 1.18;
 }
@@ -75,11 +75,11 @@ body {
 .portfolio-intro-subtitle {
   display: block;
   margin-top: 12px;
-  font-size: min(46px, 7.5vw);
+  font-size: min(46px, 7.5vw, 7dvh);
   font-weight: 300;
 }
 
-.portfolio-intro[data-animated] .portfolio-intro-title {
+.portfolio-intro[data-phase]:not([data-phase="complete"]) .portfolio-intro-title {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -112,6 +112,14 @@ body {
   outline-color: #f7f4ee;
 }
 
+.portfolio-intro-trigger::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 6px);
+  border-radius: 50%;
+  background: #fcfcfc;
+}
+
 .portfolio-intro-links {
   position: absolute;
   inset: 0;
@@ -136,38 +144,30 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+.intro-link-about::before {
+  content: "";
+}
+
 .intro-link-about::before,
 .intro-project-square {
-  content: "";
   width: 6px;
   height: 6px;
   background: currentColor;
 }
 
-.intro-project-square[data-lit] {
-  background: var(--fiber-tint);
-  box-shadow: 0 0 9px var(--fiber-tint);
-}
-
-@keyframes intro-links-appear {
+@keyframes intro-content-appear {
   from {
     opacity: 0;
   }
 }
 
-@keyframes intro-square-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .portfolio-intro-links[data-appear] {
-    animation: intro-links-appear 560ms ease-out both;
+  .portfolio-intro[data-fade-in] .portfolio-intro-title {
+    animation: intro-content-appear 540ms ease-out both;
   }
 
-  .intro-project-square {
-    animation: intro-square-turn 3200ms linear infinite;
+  .portfolio-intro[data-fade-in] .portfolio-intro-links {
+    animation: intro-content-appear 650ms ease-out 170ms both;
   }
 }
 
@@ -196,10 +196,6 @@ body {
   left: 50%;
 }
 
-.portfolio-intro[data-animated] .intro-link-about::before {
-  visibility: hidden;
-}
-
 .intro-link-first {
   left: 30%;
 }
@@ -213,10 +209,6 @@ body {
 }
 
 @media (hover: hover) {
-  .intro-link:hover .intro-project-square {
-    animation-play-state: paused;
-  }
-
   .intro-link:hover::after {
     opacity: 0.8;
   }
@@ -224,10 +216,6 @@ body {
 
 .intro-link:focus-visible {
   outline-color: #f7f4ee;
-}
-
-.intro-link:focus-visible .intro-project-square {
-  animation-play-state: paused;
 }
 
 .intro-link:focus-visible::after {
