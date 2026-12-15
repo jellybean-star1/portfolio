@@ -492,10 +492,10 @@
     context.restore();
   }
 
-  function drawPanel(scene, time, sceneTime = 0, offsetX = 0, offsetY = 0) {
+  function drawPanel(scene, time, sceneTime = 0, offsetY = 0) {
     context.save();
-    if (offsetX !== 0 || offsetY !== 0) {
-      context.translate(offsetX, offsetY);
+    if (offsetY !== 0) {
+      context.translate(0, offsetY);
       context.beginPath();
       context.rect(0, 0, width, height);
       context.clip();
@@ -526,13 +526,10 @@
     const index = Math.min(scenes.length - 1, Math.floor(elapsed / sceneDuration));
     const scene = scenes[index];
     const sceneTime = elapsed - index * sceneDuration;
-    const slide = scene.final ? 0 : ease(clamp((sceneTime - slideStart) / slideDuration));
-    const slideWidth = index === 0 ? width : 0;
-    const slideHeight = index === 1 ? height : 0;
-    const offsetX = -slideWidth * slide;
-    const offsetY = -slideHeight * slide;
-    drawPanel(scene, time, sceneTime, offsetX, offsetY);
-    if (slide > 0) drawPanel(scenes[index + 1], time, 0, slideWidth + offsetX, slideHeight + offsetY);
+    const slide = index === 1 ? ease(clamp((sceneTime - slideStart) / slideDuration)) : 0;
+    const offsetY = -height * slide;
+    drawPanel(scene, time, sceneTime, offsetY);
+    if (slide > 0) drawPanel(scenes[index + 1], time, 0, height + offsetY);
 
     if (links.hidden && elapsed >= revealDuration) {
       links.hidden = false;

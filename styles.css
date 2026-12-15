@@ -143,6 +143,18 @@ body {
   background: currentColor;
 }
 
+@keyframes intro-square-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .intro-link:not(.intro-link-about)::before {
+    animation: intro-square-turn 3200ms linear infinite;
+  }
+}
+
 .intro-link::after {
   content: "";
   position: absolute;
@@ -185,6 +197,10 @@ body {
 }
 
 @media (hover: hover) {
+  .intro-link:hover::before {
+    animation-play-state: paused;
+  }
+
   .intro-link:hover::after {
     opacity: 0.8;
   }
@@ -192,6 +208,10 @@ body {
 
 .intro-link:focus-visible {
   outline-color: #f7f4ee;
+}
+
+.intro-link:focus-visible::before {
+  animation-play-state: paused;
 }
 
 .intro-link:focus-visible::after {
