@@ -87,6 +87,10 @@ body {
   clip-path: inset(50%);
 }
 
+.portfolio-intro[data-phase="paused"] {
+  background: #000;
+}
+
 .portfolio-intro-canvas {
   position: absolute;
   inset: 0;

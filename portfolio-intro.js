@@ -14,6 +14,7 @@
   const turn = Math.PI * 2;
   const top = -Math.PI / 2;
   const fontFamily = 'Alexandria, sans-serif';
+  const centerDotRadius = 6;
   const spokeCount = 12;
   const spokeDuration = 0.12;
   const spokesEnd = spokeCount * spokeDuration;
@@ -23,8 +24,8 @@
     scan: scanStart,
     fill: scanStart + 2 * scanTurnDuration,
     thoughts: scanStart + 3 * scanTurnDuration,
-    replace: 6.48,
-    invert: 7.12,
+    replace: 6.6,
+    invert: 7.2,
     exit: 8.26,
     return: 9.48,
     grid: 10.36,
@@ -34,8 +35,9 @@
     ripple: 17.02,
     finish: 19.24,
   };
-  const stillFrames = [6.42, 7.74, 11.6, 14.85, 17.88];
+  const stillFrames = [11.6, 14.85, 17.88];
   const stillDuration = 1.35;
+  const pauseDelay = 0.24;
 
   const branches = [
     [[0, 0], [-18, -20], [-44, -31], [-78, -39], [-124, -32], [-155, -44]],
@@ -68,6 +70,7 @@
   let startedAt;
   let finished = false;
   let focusOnFinish = false;
+  let playingContinuation = false;
   let playStills = false;
   let lastFrameTime;
 
@@ -109,7 +112,7 @@
     const scanning = time >= scan && time < fill;
     const sweep = (time - scan) / scanTurnDuration;
     paint(dark);
-    context.lineWidth = scanning ? 2 : 1;
+    context.lineWidth = 2 * centerDotRadius;
     context.lineCap = 'round';
     for (let index = 0; index < spokeCount; index++) {
       const growth = easeOut(between(time, index * spokeDuration, (index + 1) * spokeDuration));
@@ -125,7 +128,7 @@
       context.stroke();
     }
     context.lineCap = 'butt';
-    dot(cx, cy, 6);
+    dot(cx, cy, centerDotRadius);
     const labelY = Math.min(height - 30, cy + radius + height * 0.106);
     const labelAlpha = smooth(between(time, spokesEnd, scan)) * (1 - smooth(filling * 3));
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
@@ -154,33 +157,33 @@
     const longestSide = narrow ? 'THOUGHTS BECOME' : 'THOUGHTS BECOME ACTIONS';
     context.font = `500 ${preferredSize}px ${fontFamily}`;
     const size = preferredSize * Math.min(1, (cx - gap - 12) / context.measureText(longestSide).width);
-    const arriving = easeOut(between(time, thoughts + 0.12, thoughts + 1.58));
-    const departing = between(time, exit, returnAt);
-    const x = mix(-radius, cx, arriving) + (width * 0.58 + radius) * departing ** 2;
+    const arriving = easeOut(between(time, thoughts + 0.12, thoughts + 1.38));
+    const departing = smooth(between(time, exit, returnAt));
+    context.font = `500 ${size}px ${fontFamily}`;
+    const actionsWidth = context.measureText('ACTIONS').width;
+    const previousWidth = context.measureText(' ACTIONS').width;
+    const exitDistance = cx + gap + actionsWidth + radius;
+    const x = mix(-radius, cx, arriving) + exitDistance * departing;
     const background = time < invert ? white : black;
     const ink = time < invert ? black : white;
     const faded = 1 - smooth(between(time, returnAt - 0.34, returnAt));
-    const changingSides = smooth(between(time, exit, exit + 0.38));
     const prefixOpacity = smooth(between(time, thoughts + 0.35, thoughts + 0.98))
-      * (1 - smooth(between(time, replace, invert)));
-    const suffixOpacity = smooth(between(time, invert, invert + 0.48));
+      * (1 - smooth(between(time, replace, invert))) * faded;
+    const suffixOpacity = smooth(between(time, replace, invert + 0.24)) * faded;
     paint(background);
     if (arriving > 0) dot(x, cy, radius, ink, faded);
 
     const textY = narrow ? cy + size * 0.44 : cy;
-    const actionsAlpha = smooth(between(time, thoughts + 0.28, thoughts + 0.93));
-    words('ACTIONS', x - gap, textY, ink, size, 'right', actionsAlpha * (1 - changingSides));
+    const actionsAlpha = smooth(between(time, thoughts + 0.28, thoughts + 0.93)) * faded;
+    words('ACTIONS', x - gap, textY, ink, size, 'right', actionsAlpha);
     if (narrow) {
       words('THOUGHTS BECOME', x - gap, cy - size * 0.60, ink, size, 'right', prefixOpacity);
-      words('BECOME', x + gap, cy - size * 0.60, ink, size, 'left', suffixOpacity * (1 - changingSides));
-      words('CONNECTIONS', x + gap, textY, ink, size, 'left', suffixOpacity * (1 - changingSides));
+      words('BECOME', x + gap, cy - size * 0.60, ink, size, 'left', suffixOpacity);
+      words('CONNECTIONS', x + gap, textY, ink, size, 'left', suffixOpacity);
     } else {
-      context.font = `500 ${size}px ${fontFamily}`;
-      const previousWidth = context.measureText(' ACTIONS').width;
       words('THOUGHTS BECOME', x - gap - previousWidth, cy, ink, size, 'right', prefixOpacity);
-      words('BECOME CONNECTIONS', x + gap, cy, ink, size, 'left', suffixOpacity * (1 - changingSides));
+      words('BECOME CONNECTIONS', x + gap, cy, ink, size, 'left', suffixOpacity);
     }
-    words('ACTIONS BECOME CONNECTIONS', x + gap, cy, ink, size, 'left', changingSides * faded);
   }
 
   function drawGrid(time) {
@@ -334,6 +337,16 @@
     if (focusOnFinish) links.querySelector('a').focus({ preventScroll: true });
   }
 
+  function pauseAtBlack() {
+    startedAt = undefined;
+    canvas.hidden = true;
+    intro.removeAttribute('aria-busy');
+    trigger.setAttribute('aria-label', 'START POINT 다음 장면 재생');
+    trigger.hidden = false;
+    setPhase('paused');
+    if (focusOnFinish) trigger.focus({ preventScroll: true });
+  }
+
   function render(time) {
     if (time >= phases.finish) {
       finish();
@@ -354,10 +367,14 @@
 
   function update(now) {
     const elapsed = Math.max(0, (now - startedAt) / 1000);
-    const timeAfterOpening = elapsed - phases.thoughts;
-    const timelineTime = playStills && timeAfterOpening >= 0
-      ? (stillFrames[Math.floor(timeAfterOpening / stillDuration)] ?? phases.finish)
-      : elapsed;
+    if (!playingContinuation && elapsed >= phases.return) {
+      paint(black);
+      if (elapsed >= phases.return + pauseDelay) pauseAtBlack();
+      return;
+    }
+    const timelineTime = playStills
+      ? (stillFrames[Math.floor(elapsed / stillDuration)] ?? phases.finish)
+      : elapsed + (playingContinuation ? phases.return : 0);
     if (timelineTime === lastFrameTime) return;
     lastFrameTime = timelineTime;
     render(timelineTime);
@@ -365,7 +382,7 @@
 
   function tick(now) {
     update(now);
-    if (!finished) frame = requestAnimationFrame(tick);
+    if (!finished && startedAt !== undefined) frame = requestAnimationFrame(tick);
   }
 
   function resize() {
@@ -399,19 +416,22 @@
 
   document.fonts?.load(`500 48px ${fontFamily}`, 'THOUGHTS BECOME ACTIONS CONNECTIONS').catch(() => {});
   trigger.addEventListener('click', event => {
+    if (startedAt !== undefined || finished) return;
     focusOnFinish = event.detail === 0;
-    playStills = motion.matches;
+    playingContinuation = intro.dataset.phase === 'paused';
+    playStills = playingContinuation && motion.matches;
     trigger.hidden = true;
     canvas.hidden = false;
     intro.setAttribute('aria-busy', 'true');
     resize();
     startedAt = performance.now();
+    lastFrameTime = undefined;
     update(startedAt);
     frame = requestAnimationFrame(tick);
-  }, { once: true });
+  });
 
   motion.addEventListener('change', () => {
-    if (motion.matches && !playStills && startedAt !== undefined && !finished) {
+    if (motion.matches && playingContinuation && !playStills && startedAt !== undefined && !finished) {
       playStills = true;
       update(performance.now());
     }
