@@ -76,7 +76,6 @@
   const easeOut = value => 1 - (1 - value) ** 3;
 
   let width = 0;
-  let coverGaps = [];
   let height = 0;
   let grain = 1;
   let grid = [];
@@ -144,6 +143,7 @@
     const cx = width / 2;
     const cy = height / 2;
     const covering = between(time, fill, fillEnd);
+    const firstSpokeAngle = top + spokeAngle * smooth(covering);
     const radius = Math.min(208, height * 0.231, width * 0.34);
     const scanStrength = 1 - smooth(between(time, fill, scanEnd));
     const sweep = (time - scan) / scanTurnDuration;
@@ -178,7 +178,7 @@
       const hubShade = '#999999';
       const hubEdge = Math.min(radius, (strokeWidth / 2 + 1) / Math.sin(spokeAngle / 2));
       for (let index = 0; index < spokeCount; index++) {
-        const angle = top + index * spokeAngle;
+        const angle = firstSpokeAngle + index * spokeAngle;
         const x = Math.cos(angle);
         const y = Math.sin(angle);
         const distance = (sweep - index / spokeCount + 2) % 1;
@@ -203,15 +203,15 @@
     context.lineCap = 'butt';
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha * (1 - smooth(covering)));
 
-    if (time >= fill) coverBetweenSpokes(cx, cy, covering);
+    if (time >= fill) coverBetweenSpokes(cx, cy, covering, firstSpokeAngle);
   }
 
-  function measureCoverGaps(cx, cy) {
+  function measureCoverGaps(cx, cy, firstSpokeAngle) {
     const halfAngle = spokeAngle / 2;
     const alignment = Math.cos(halfAngle);
     const corners = [[-cx, -cy], [cx, -cy], [cx, cy], [-cx, cy]];
     return Array.from({ length: spokeCount }, (_, index) => {
-      const start = top + index * spokeAngle;
+      const start = firstSpokeAngle + index * spokeAngle;
       const end = start + spokeAngle;
       const startRay = { x: Math.cos(start), y: Math.sin(start) };
       const endRay = { x: Math.cos(end), y: Math.sin(end) };
@@ -228,7 +228,7 @@
     });
   }
 
-  function coverBetweenSpokes(cx, cy, progress) {
+  function coverBetweenSpokes(cx, cy, progress, firstSpokeAngle) {
     if (progress >= 1) {
       paint(white);
       return;
@@ -236,6 +236,7 @@
 
     const fillSteps = 1.45;
     const position = progress * (spokeCount - 1 + fillSteps);
+    const coverGaps = measureCoverGaps(cx, cy, firstSpokeAngle);
     context.globalAlpha = 1;
     context.fillStyle = white;
     context.beginPath();
@@ -495,7 +496,6 @@
     const bounds = intro.getBoundingClientRect();
     ({ width, height } = bounds);
     if (!width || !height) return;
-    coverGaps = measureCoverGaps(width / 2, height / 2);
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
