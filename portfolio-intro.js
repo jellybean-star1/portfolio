@@ -22,7 +22,6 @@
   const spokeAngle = turn / spokeCount;
   const seedAngle = top - 0.68;
   const scanTurnDuration = 0.95;
-  const collapseStart = splitEnd + 1.32 * scanTurnDuration;
   const fillStart = splitEnd + 2 * scanTurnDuration;
   const fillEnd = fillStart + 0.58;
   const thoughtsStart = fillEnd + 0.52;
@@ -75,7 +74,6 @@
   const between = (time, start, end) => clamp((time - start) / (end - start));
   const easeOut = value => 1 - (1 - value) ** 3;
 
-  let coverGaps = [];
   let width = 0;
   let height = 0;
   let grain = 1;
@@ -145,16 +143,15 @@
     const cy = height / 2;
     paint(dark);
     if (time >= fill) {
-      coverBetweenSpokes(cx, cy, between(time, fill, fillEnd));
+      drawSpiralCover(cx, cy, between(time, fill, fillEnd));
       return;
     }
 
-    const scale = mix(1, 0.94, smooth(between(time, collapseStart, fill)));
     const visibility = 1 - smooth(between(time, fill - 0.14, fill));
     const restingRadius = Math.min(208, height * 0.231, width * 0.34);
-    const radius = restingRadius * scale;
+    const radius = restingRadius * 0.84;
     const sweep = (time - scan) / scanTurnDuration;
-    const strokeWidth = radius * 0.038;
+    const strokeWidth = restingRadius * 0.038;
     const labelAlpha = smooth(between(time, 0.12, 0.68)) * visibility;
     const labelY = Math.min(height - 30, cy + restingRadius + height * 0.106);
     context.globalAlpha = visibility;
@@ -211,29 +208,7 @@
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
   }
 
-  function measureCoverGaps(cx, cy) {
-    const halfAngle = spokeAngle / 2;
-    const alignment = Math.cos(halfAngle);
-    const corners = [[-cx, -cy], [cx, -cy], [cx, cy], [-cx, cy]];
-    return Array.from({ length: spokeCount }, (_, index) => {
-      const start = top + index * spokeAngle;
-      const end = start + spokeAngle;
-      const startRay = { x: Math.cos(start), y: Math.sin(start) };
-      const endRay = { x: Math.cos(end), y: Math.sin(end) };
-      const midX = Math.cos(start + halfAngle);
-      const midY = Math.sin(start + halfAngle);
-      const rayLimit = ray => Math.min(cx / Math.abs(ray.x), cy / Math.abs(ray.y));
-      let reach = Math.max(rayLimit(startRay), rayLimit(endRay));
-      // A gap that straddles a corner needs to reach beyond both ray intersections.
-      for (const [x, y] of corners) {
-        const depth = x * midX + y * midY;
-        if (depth >= Math.hypot(x, y) * alignment) reach = Math.max(reach, depth / alignment);
-      }
-      return { startRay, endRay, reach: reach + 2 };
-    });
-  }
-
-  function coverBetweenSpokes(cx, cy, progress) {
+  function drawSpiralCover(cx, cy, progress) {
     if (progress >= 1) {
       paint(white);
       return;
@@ -241,17 +216,33 @@
 
     const fillSteps = 1.8;
     const position = progress * (spokeCount - 1 + fillSteps);
-    context.globalAlpha = 1;
+    const edge = Math.hypot(cx, cy) + 2;
+    const rotation = top + progress * turn * 0.12;
+    const twist = turn * 0.28;
+    const samples = 64;
     context.fillStyle = white;
     context.beginPath();
-    // Each gap starts one step after the previous gap and grows along both spokes.
+
     for (let index = 0; index < spokeCount && index < position; index++) {
       const entry = clamp((position - index) / fillSteps);
-      const { startRay, endRay, reach } = coverGaps[index];
-      const length = reach * entry * (1.5 - 0.5 * entry);
+      const extent = entry * (1.5 - 0.5 * entry);
+      const segments = Math.ceil(extent * samples);
+      const start = rotation + index * spokeAngle;
+      const end = rotation + (index + 1) * spokeAngle;
       context.moveTo(cx, cy);
-      context.lineTo(cx + startRay.x * length, cy + startRay.y * length);
-      context.lineTo(cx + endRay.x * length, cy + endRay.y * length);
+
+      // Both sides turn farther clockwise as they move away from the center.
+      for (let step = 1; step <= segments; step++) {
+        const distance = Math.min(extent, step / samples);
+        const angle = start + twist * distance;
+        context.lineTo(cx + Math.cos(angle) * edge * distance, cy + Math.sin(angle) * edge * distance);
+      }
+      context.arc(cx, cy, edge * extent, start + twist * extent, end + twist * extent);
+      for (let step = segments - 1; step > 0; step--) {
+        const distance = step / samples;
+        const angle = end + twist * distance;
+        context.lineTo(cx + Math.cos(angle) * edge * distance, cy + Math.sin(angle) * edge * distance);
+      }
       context.closePath();
     }
     context.fill();
@@ -500,7 +491,6 @@
     const bounds = intro.getBoundingClientRect();
     ({ width, height } = bounds);
     if (!width || !height) return;
-    coverGaps = measureCoverGaps(width / 2, height / 2);
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
