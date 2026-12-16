@@ -16,16 +16,15 @@
   const fontFamily = 'Alexandria, sans-serif';
   const centerDotRadius = 6;
   const idleDotColor = '#dedede';
-  const stretchDuration = 0.34;
+  const stretchDuration = 0.20;
   const spokeCount = 12;
-  const spokeDuration = 0.24;
-  const scanStart = stretchDuration + 5 * spokeDuration + 0.36;
+  const spokeDuration = 0.15;
+  const scanStart = stretchDuration + (spokeCount / 2 - 1) * spokeDuration + 0.43;
   const scanTurnDuration = 0.95;
-  const coverDuration = 0.72;
   const phases = {
     scan: scanStart,
     fill: scanStart + 2 * scanTurnDuration,
-    thoughts: scanStart + 3 * scanTurnDuration,
+    thoughts: 4.75,
     replace: 6.6,
     invert: 7.2,
     exit: 8.26,
@@ -109,7 +108,7 @@
     const { scan, fill } = phases;
     const cx = width / 2;
     const cy = height / 2;
-    const covering = between(time, fill, fill + coverDuration);
+    const covering = between(time, fill, fill + scanTurnDuration);
     const radius = Math.min(208, height * 0.231, width * 0.34);
     const scanning = time >= scan && time < fill;
     const sweep = (time - scan) / scanTurnDuration;
@@ -155,19 +154,40 @@
       }
     }
     context.lineCap = 'butt';
-    words('CONNECT', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha * (1 - smooth(covering)));
+    words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha * (1 - smooth(covering)));
 
-    if (covering > 0) {
-      const sector = covering * spokeCount;
-      const sectorSweep = (Math.floor(sector) + smooth(sector % 1)) / spokeCount;
-      context.globalAlpha = 1;
-      context.fillStyle = black;
-      context.beginPath();
-      context.moveTo(cx, cy);
-      context.arc(cx, cy, Math.hypot(width, height), top, top + turn * sectorSweep);
-      context.closePath();
-      context.fill();
+    if (time >= fill) coverBetweenSpokes(cx, cy, covering);
+  }
+
+  function coverBetweenSpokes(cx, cy, progress) {
+    if (progress >= 1) {
+      paint(white);
+      return;
     }
+
+    const sectorAngle = turn / spokeCount;
+    const position = progress * spokeCount;
+    const sector = Math.floor(position);
+    const startAngle = top + sector * sectorAngle;
+    const nextAngle = startAngle + sectorAngle;
+    const boundary = mix(startAngle, nextAngle, smooth(position - sector));
+    const edge = Math.hypot(width, height);
+    context.globalAlpha = 1;
+    context.fillStyle = white;
+    context.beginPath();
+    context.moveTo(cx, cy);
+    context.arc(cx, cy, edge, top, boundary);
+    context.closePath();
+    context.fill();
+
+    context.lineWidth = centerDotRadius * 2;
+    context.strokeStyle = white;
+    context.beginPath();
+    for (const angle of [startAngle, nextAngle]) {
+      context.moveTo(cx, cy);
+      context.lineTo(cx + Math.cos(angle) * edge, cy + Math.sin(angle) * edge);
+    }
+    context.stroke();
   }
 
   function drawStatements(time) {
