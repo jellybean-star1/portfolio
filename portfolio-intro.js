@@ -76,6 +76,7 @@
   const easeOut = value => 1 - (1 - value) ** 3;
 
   let width = 0;
+  let coverGaps = [];
   let height = 0;
   let grain = 1;
   let grid = [];
@@ -205,6 +206,28 @@
     if (time >= fill) coverBetweenSpokes(cx, cy, covering);
   }
 
+  function measureCoverGaps(cx, cy) {
+    const halfAngle = spokeAngle / 2;
+    const alignment = Math.cos(halfAngle);
+    const corners = [[-cx, -cy], [cx, -cy], [cx, cy], [-cx, cy]];
+    return Array.from({ length: spokeCount }, (_, index) => {
+      const start = top + index * spokeAngle;
+      const end = start + spokeAngle;
+      const startRay = { x: Math.cos(start), y: Math.sin(start) };
+      const endRay = { x: Math.cos(end), y: Math.sin(end) };
+      const midX = Math.cos(start + halfAngle);
+      const midY = Math.sin(start + halfAngle);
+      const rayLimit = ray => Math.min(cx / Math.abs(ray.x), cy / Math.abs(ray.y));
+      let reach = Math.max(rayLimit(startRay), rayLimit(endRay));
+      // A gap that straddles a corner needs to reach beyond both ray intersections.
+      for (const [x, y] of corners) {
+        const depth = x * midX + y * midY;
+        if (depth >= Math.hypot(x, y) * alignment) reach = Math.max(reach, depth / alignment);
+      }
+      return { startRay, endRay, reach: reach + 2 };
+    });
+  }
+
   function coverBetweenSpokes(cx, cy, progress) {
     if (progress >= 1) {
       paint(white);
@@ -213,18 +236,17 @@
 
     const fillSteps = 1.45;
     const position = progress * (spokeCount - 1 + fillSteps);
-    const edge = Math.hypot(cx, cy) + 2;
     context.globalAlpha = 1;
     context.fillStyle = white;
     context.beginPath();
     // Each gap starts one step after the previous gap and grows along both spokes.
     for (let index = 0; index < spokeCount && index < position; index++) {
       const entry = clamp((position - index) / fillSteps);
-      const reach = edge * entry * (2 - entry);
-      const startAngle = top + index * spokeAngle;
-      const endAngle = top + (index + 1) * spokeAngle;
+      const { startRay, endRay, reach } = coverGaps[index];
+      const length = reach * entry * (1.25 - 0.25 * entry);
       context.moveTo(cx, cy);
-      context.arc(cx, cy, reach, startAngle, endAngle);
+      context.lineTo(cx + startRay.x * length, cy + startRay.y * length);
+      context.lineTo(cx + endRay.x * length, cy + endRay.y * length);
       context.closePath();
     }
     context.fill();
@@ -473,6 +495,7 @@
     const bounds = intro.getBoundingClientRect();
     ({ width, height } = bounds);
     if (!width || !height) return;
+    coverGaps = measureCoverGaps(width / 2, height / 2);
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
