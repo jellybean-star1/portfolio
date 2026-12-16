@@ -10,7 +10,7 @@
 
   const dark = '#161616';
   const black = '#000';
-  const white = '#fcfcfc';
+  const white = '#ffffff';
   const turn = Math.PI * 2;
   const top = -Math.PI / 2;
   const fontFamily = 'Alexandria, sans-serif';
@@ -21,13 +21,11 @@
   const spokeCount = 12;
   const spokeAngle = turn / spokeCount;
   const seedAngle = top - 0.68;
-  const scanStart = splitEnd + 0.18;
   const scanTurnDuration = 0.95;
-  const coverTurnDuration = 2.4;
-  const fillStart = scanStart + 2 * scanTurnDuration;
-  const thoughtsStart = fillStart + coverTurnDuration + 0.52;
+  const fillStart = splitEnd + 2 * scanTurnDuration;
+  const thoughtsStart = fillStart + scanTurnDuration + 0.52;
   const phases = {
-    scan: scanStart,
+    scan: splitEnd,
     fill: fillStart,
     thoughts: thoughtsStart,
     replace: thoughtsStart + 1.85,
@@ -142,7 +140,7 @@
     const { scan, fill } = phases;
     const cx = width / 2;
     const cy = height / 2;
-    const covering = between(time, fill, fill + coverTurnDuration);
+    const covering = between(time, fill, fill + scanTurnDuration);
     const radius = Math.min(208, height * 0.231, width * 0.34);
     const scanning = time >= scan && time < fill;
     const sweep = (time - scan) / scanTurnDuration;
@@ -176,7 +174,7 @@
       for (let index = 0; index < spokeCount; index++) {
         const angle = top + index * spokeAngle;
         const distance = (sweep - index / spokeCount + 2) % 1;
-        const shade = scanning ? Math.round(mix(96, 252, (1 - distance) ** 3)) : 153;
+        const shade = scanning ? Math.round(mix(96, 255, (1 - distance) ** 3)) : 153;
         context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
         context.beginPath();
         context.moveTo(cx, cy);
@@ -187,10 +185,10 @@
     context.lineCap = 'butt';
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha * (1 - smooth(covering)));
 
-    if (time >= fill) coverBetweenSpokes(cx, cy, covering);
+    if (time >= fill) coverBetweenSpokes(cx, cy, radius, covering);
   }
 
-  function coverBetweenSpokes(cx, cy, progress) {
+  function coverBetweenSpokes(cx, cy, radius, progress) {
     if (progress >= 1) {
       paint(white);
       return;
@@ -199,13 +197,24 @@
     const position = progress * spokeCount;
     const sector = Math.floor(position);
     const startAngle = top + sector * spokeAngle;
-    const boundary = startAngle + spokeAngle * smooth(position - sector);
-    const edge = Math.hypot(width, height);
+    const endAngle = startAngle + spokeAngle;
+    const cell = position - sector;
+    // The straight front of each triangular cell clears the corner at full reach.
+    const edge = (Math.hypot(cx, cy) + 1) / Math.cos(spokeAngle / 2);
+    const firstReach = mix(radius, edge, easeOut(between(cell, 0, 0.72)));
+    const nextReach = edge * easeOut(between(cell, 0.1, 0.86));
     context.globalAlpha = 1;
     context.fillStyle = white;
     context.beginPath();
     context.moveTo(cx, cy);
-    context.arc(cx, cy, edge, top, boundary);
+    if (sector > 0) {
+      for (let index = 0; index <= sector; index++) {
+        const angle = top + index * spokeAngle;
+        context.lineTo(cx + Math.cos(angle) * edge, cy + Math.sin(angle) * edge);
+      }
+    }
+    context.lineTo(cx + Math.cos(startAngle) * firstReach, cy + Math.sin(startAngle) * firstReach);
+    context.lineTo(cx + Math.cos(endAngle) * nextReach, cy + Math.sin(endAngle) * nextReach);
     context.closePath();
     context.fill();
   }
