@@ -15,11 +15,13 @@
   const top = -Math.PI / 2;
   const fontFamily = 'Alexandria, sans-serif';
   const centerDotRadius = 6;
+  const idleDotColor = '#dedede';
+  const stretchDuration = 0.34;
   const spokeCount = 12;
-  const spokeDuration = 0.12;
-  const spokesEnd = spokeCount * spokeDuration;
-  const scanStart = spokesEnd + 0.46;
+  const spokeDuration = 0.24;
+  const scanStart = stretchDuration + 5 * spokeDuration + 0.36;
   const scanTurnDuration = 0.95;
+  const coverDuration = 0.72;
   const phases = {
     scan: scanStart,
     fill: scanStart + 2 * scanTurnDuration,
@@ -104,40 +106,62 @@
   }
 
   function drawConnecting(time) {
-    const { scan, fill, thoughts } = phases;
+    const { scan, fill } = phases;
     const cx = width / 2;
     const cy = height / 2;
-    const filling = between(time, fill, thoughts);
+    const covering = between(time, fill, fill + coverDuration);
     const radius = Math.min(208, height * 0.231, width * 0.34);
     const scanning = time >= scan && time < fill;
     const sweep = (time - scan) / scanTurnDuration;
     paint(dark);
-    context.lineWidth = 2 * centerDotRadius;
+    const strokeWidth = 2 * centerDotRadius;
+    const labelAlpha = smooth(between(time, 0.12, 0.68));
+    const labelY = Math.min(height - 30, cy + radius + height * 0.106);
+    context.lineWidth = strokeWidth;
     context.lineCap = 'round';
-    for (let index = 0; index < spokeCount; index++) {
-      const growth = easeOut(between(time, index * spokeDuration, (index + 1) * spokeDuration));
-      if (!growth) continue;
-      const angle = top + index / spokeCount * turn;
-      const distance = (sweep - index / spokeCount + 2) % 1;
-      const shade = scanning ? Math.round(mix(70, 252, (1 - distance) ** 1.5)) : 201;
-      const reach = radius * growth;
-      context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
+
+    if (time < stretchDuration) {
+      const stretch = between(time, 0, stretchDuration);
+      const reach = radius * easeOut(stretch);
+      const angle = top - 0.68 * (1 - smooth(stretch));
+      const x = Math.cos(angle) * reach;
+      const y = Math.sin(angle) * reach;
       context.beginPath();
-      context.moveTo(cx, cy);
-      context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
-      context.stroke();
+      if (stretch < 0.42) {
+        context.ellipse(cx, cy, centerDotRadius + reach, centerDotRadius, angle, 0, turn);
+        context.fillStyle = idleDotColor;
+        context.fill();
+      } else {
+        context.strokeStyle = idleDotColor;
+        context.moveTo(cx - x, cy - y);
+        context.lineTo(cx + x, cy + y);
+        context.stroke();
+      }
+    } else {
+      for (let index = 0; index < spokeCount; index++) {
+        const pair = index % (spokeCount / 2);
+        const start = stretchDuration + (pair - 1) * spokeDuration;
+        const growth = pair === 0 ? 1 : easeOut(between(time, start, start + spokeDuration));
+        if (!growth) continue;
+        const angle = top + index / spokeCount * turn;
+        const distance = (sweep - index / spokeCount + 2) % 1;
+        const shade = scanning ? Math.round(mix(96, 252, (1 - distance) ** 3)) : 153;
+        const reach = radius * growth;
+        context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
+        context.beginPath();
+        context.moveTo(cx, cy);
+        context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+        context.stroke();
+      }
     }
     context.lineCap = 'butt';
-    dot(cx, cy, centerDotRadius);
-    const labelY = Math.min(height - 30, cy + radius + height * 0.106);
-    const labelAlpha = smooth(between(time, spokesEnd, scan)) * (1 - smooth(filling * 3));
-    words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
+    words('CONNECT', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha * (1 - smooth(covering)));
 
-    if (filling > 0) {
-      const sector = filling * spokeCount;
+    if (covering > 0) {
+      const sector = covering * spokeCount;
       const sectorSweep = (Math.floor(sector) + smooth(sector % 1)) / spokeCount;
       context.globalAlpha = 1;
-      context.fillStyle = white;
+      context.fillStyle = black;
       context.beginPath();
       context.moveTo(cx, cy);
       context.arc(cx, cy, Math.hypot(width, height), top, top + turn * sectorSweep);

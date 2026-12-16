@@ -117,6 +117,10 @@ body {
   outline-color: #f7f4ee;
 }
 
+.portfolio-intro[data-phase="idle"] .portfolio-intro-trigger {
+  color: #dedede;
+}
+
 .portfolio-intro-trigger::before {
   content: "";
   position: absolute;
