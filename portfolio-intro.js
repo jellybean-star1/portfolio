@@ -22,7 +22,7 @@
   const spokeAngle = turn / spokeCount;
   const seedAngle = top - 0.68;
   const scanTurnDuration = 0.95;
-  const fillStart = splitEnd + 2 * scanTurnDuration;
+  const fillStart = splitEnd + 3 * scanTurnDuration;
   const fillEnd = fillStart + 0.58;
   const thoughtsStart = fillEnd + 0.52;
   const phases = {
@@ -143,18 +143,17 @@
     const cy = height / 2;
     paint(dark);
     if (time >= fill) {
+      dot(cx, cy, centerDotRadius);
       drawSpiralCover(cx, cy, between(time, fill, fillEnd));
       return;
     }
 
-    const visibility = 1 - smooth(between(time, fill - 0.14, fill));
     const restingRadius = Math.min(208, height * 0.231, width * 0.34);
     const radius = restingRadius * 0.84;
     const sweep = (time - scan) / scanTurnDuration;
     const strokeWidth = restingRadius * 0.038;
-    const labelAlpha = smooth(between(time, 0.12, 0.68)) * visibility;
+    const labelAlpha = smooth(between(time, 0.12, 0.68)) * (1 - smooth(between(sweep, 2.65, 3)));
     const labelY = Math.min(height - 30, cy + restingRadius + height * 0.106);
-    context.globalAlpha = visibility;
     context.lineWidth = strokeWidth;
     context.lineCap = 'round';
 
@@ -180,18 +179,23 @@
       drawSplittingSpokes(cx, cy, radius, between(time, stretchDuration, splitEnd));
     } else {
       const hubShade = '#999999';
-      const hubEdge = Math.min(radius, (strokeWidth / 2 + 1) / Math.sin(spokeAngle / 2));
+      const hubEdge = (strokeWidth / 2 + 1) / Math.sin(spokeAngle / 2);
       for (let index = 0; index < spokeCount; index++) {
         const angle = top + index * spokeAngle;
         const x = Math.cos(angle);
         const y = Math.sin(angle);
+        const delay = index * 0.75 / (spokeCount - 1);
+        const outer = smooth(between(sweep, 1 + delay, 1.25 + delay));
+        const inner = smooth(between(sweep, 2 + delay, 2.25 + delay));
+        const reach = radius * (1 - outer / 2) * (1 - inner);
+        const tipAngle = angle + 1.4 * outer * (1 - outer) + 1.8 * inner * (1 - inner);
         const distance = (sweep - index / spokeCount + 2) % 1;
         const highlight = Math.max((1 - distance) ** 3, smooth(1 - (1 - distance) * spokeCount / 2));
         const shade = Math.round(mix(96, 255, highlight));
         context.strokeStyle = hubShade;
-        if (shade !== 153 && hubEdge < radius) {
+        if (shade !== 153 && hubEdge < reach) {
           // All of the overlapping spoke bases use the same gray.
-          const blend = Math.min(radius, hubEdge + strokeWidth * 1.5);
+          const blend = Math.min(reach, hubEdge + strokeWidth * 1.5);
           const gradient = context.createLinearGradient(cx + x * hubEdge, cy + y * hubEdge,
             cx + x * blend, cy + y * blend);
           gradient.addColorStop(0, hubShade);
@@ -200,12 +204,14 @@
         }
         context.beginPath();
         context.moveTo(cx, cy);
-        context.lineTo(cx + x * radius, cy + y * radius);
+        context.quadraticCurveTo(cx + x * reach * 0.55, cy + y * reach * 0.55,
+          cx + Math.cos(tipAngle) * reach, cy + Math.sin(tipAngle) * reach);
         context.stroke();
       }
     }
     context.lineCap = 'butt';
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
+    dot(cx, cy, centerDotRadius, white, smooth(between(sweep, 2.65, 2.9)));
   }
 
   function drawSpiralCover(cx, cy, progress) {
