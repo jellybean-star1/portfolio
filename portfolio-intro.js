@@ -22,8 +22,10 @@
   const spokeAngle = turn / spokeCount;
   const seedAngle = top - 0.68;
   const scanTurnDuration = 0.95;
-  const fillStart = splitEnd + 2 * scanTurnDuration;
-  const thoughtsStart = fillStart + scanTurnDuration + 0.52;
+  const scanEnd = splitEnd + 2 * scanTurnDuration;
+  const fillStart = scanEnd - 0.12;
+  const fillEnd = scanEnd + scanTurnDuration;
+  const thoughtsStart = fillEnd + 0.52;
   const phases = {
     scan: splitEnd,
     fill: fillStart,
@@ -140,9 +142,9 @@
     const { scan, fill } = phases;
     const cx = width / 2;
     const cy = height / 2;
-    const covering = between(time, fill, fill + scanTurnDuration);
+    const covering = between(time, fill, fillEnd);
     const radius = Math.min(208, height * 0.231, width * 0.34);
-    const scanning = time >= scan && time < fill;
+    const scanStrength = 1 - smooth(between(time, fill, scanEnd));
     const sweep = (time - scan) / scanTurnDuration;
     paint(dark);
     const strokeWidth = 2 * centerDotRadius;
@@ -171,14 +173,28 @@
     } else if (time < splitEnd) {
       drawSplittingSpokes(cx, cy, radius, between(time, stretchDuration, splitEnd));
     } else {
+      const hubShade = '#999999';
+      const hubEdge = Math.min(radius, (centerDotRadius + 1) / Math.sin(spokeAngle / 2));
       for (let index = 0; index < spokeCount; index++) {
         const angle = top + index * spokeAngle;
+        const x = Math.cos(angle);
+        const y = Math.sin(angle);
         const distance = (sweep - index / spokeCount + 2) % 1;
-        const shade = scanning ? Math.round(mix(96, 255, (1 - distance) ** 3)) : 153;
-        context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
+        const highlight = Math.max((1 - distance) ** 3, smooth(1 - (1 - distance) * spokeCount / 2));
+        const shade = Math.round(mix(153, mix(96, 255, highlight), scanStrength));
+        context.strokeStyle = hubShade;
+        if (shade !== 153 && hubEdge < radius) {
+          // All of the overlapping spoke bases use the same gray.
+          const blend = Math.min(radius, hubEdge + strokeWidth * 1.5);
+          const gradient = context.createLinearGradient(cx + x * hubEdge, cy + y * hubEdge,
+            cx + x * blend, cy + y * blend);
+          gradient.addColorStop(0, hubShade);
+          gradient.addColorStop(1, `rgb(${shade}, ${shade}, ${shade})`);
+          context.strokeStyle = gradient;
+        }
         context.beginPath();
         context.moveTo(cx, cy);
-        context.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+        context.lineTo(cx + x * radius, cy + y * radius);
         context.stroke();
       }
     }
@@ -194,13 +210,22 @@
       return;
     }
 
-    const boundary = top + progress * turn;
-    const edge = Math.hypot(cx, cy) + 1;
+    const riseTime = 0.22;
+    const lastAngle = Math.min(1, progress / (1 - riseTime));
+    const samples = spokeCount * 12;
+    const segments = Math.ceil(lastAngle * samples);
+    const edge = Math.hypot(cx, cy) + 2;
     context.globalAlpha = 1;
     context.fillStyle = white;
     context.beginPath();
     context.moveTo(cx, cy);
-    context.arc(cx, cy, edge, top, boundary);
+    // Neighboring angles start before the previous angles reach the screen edge.
+    for (let index = 0; index <= segments; index++) {
+      const fraction = Math.min(lastAngle, index / samples);
+      const angle = top + fraction * turn;
+      const reach = edge * smooth((progress - fraction * (1 - riseTime)) / riseTime);
+      context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+    }
     context.closePath();
     context.fill();
   }
