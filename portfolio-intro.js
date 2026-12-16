@@ -22,9 +22,9 @@
   const spokeAngle = turn / spokeCount;
   const seedAngle = top - 0.68;
   const scanTurnDuration = 0.95;
-  const scanEnd = splitEnd + 2 * scanTurnDuration;
-  const fillStart = scanEnd - 0.12;
-  const fillEnd = fillStart + 1.45;
+  const collapseStart = splitEnd + 1.32 * scanTurnDuration;
+  const fillStart = splitEnd + 2 * scanTurnDuration;
+  const fillEnd = fillStart + 0.30;
   const thoughtsStart = fillEnd + 0.52;
   const phases = {
     scan: splitEnd,
@@ -142,15 +142,26 @@
     const { scan, fill } = phases;
     const cx = width / 2;
     const cy = height / 2;
-    const covering = between(time, fill, fillEnd);
-    const firstSpokeAngle = top + spokeAngle * smooth(covering);
-    const radius = Math.min(208, height * 0.231, width * 0.34);
-    const scanStrength = 1 - smooth(between(time, fill, scanEnd));
+    if (time >= fill) {
+      if (time >= fillEnd) {
+        paint(white);
+      } else {
+        paint(dark);
+        const opening = between(time, fill, fillEnd);
+        const reach = mix(centerDotRadius, Math.hypot(cx, cy) + 1, opening ** 1.45);
+        dot(cx, cy, reach);
+      }
+      return;
+    }
+
+    const scale = 1 - smooth(between(time, collapseStart, fill));
+    const restingRadius = Math.min(208, height * 0.231, width * 0.34);
+    const radius = restingRadius * scale;
     const sweep = (time - scan) / scanTurnDuration;
     paint(dark);
-    const strokeWidth = 10;
-    const labelAlpha = smooth(between(time, 0.12, 0.68));
-    const labelY = Math.min(height - 30, cy + radius + height * 0.106);
+    const strokeWidth = 10 * scale;
+    const labelAlpha = smooth(between(time, 0.12, 0.68)) * scale;
+    const labelY = Math.min(height - 30, cy + restingRadius + height * 0.106);
     context.lineWidth = strokeWidth;
     context.lineCap = 'round';
 
@@ -178,12 +189,12 @@
       const hubShade = '#999999';
       const hubEdge = Math.min(radius, (strokeWidth / 2 + 1) / Math.sin(spokeAngle / 2));
       for (let index = 0; index < spokeCount; index++) {
-        const angle = firstSpokeAngle + index * spokeAngle;
+        const angle = top + index * spokeAngle;
         const x = Math.cos(angle);
         const y = Math.sin(angle);
         const distance = (sweep - index / spokeCount + 2) % 1;
         const highlight = Math.max((1 - distance) ** 3, smooth(1 - (1 - distance) * spokeCount / 2));
-        const shade = Math.round(mix(153, mix(96, 255, highlight), scanStrength));
+        const shade = Math.round(mix(96, 255, highlight));
         context.strokeStyle = hubShade;
         if (shade !== 153 && hubEdge < radius) {
           // All of the overlapping spoke bases use the same gray.
@@ -201,56 +212,8 @@
       }
     }
     context.lineCap = 'butt';
-    words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha * (1 - smooth(covering)));
-
-    if (time >= fill) coverBetweenSpokes(cx, cy, covering, firstSpokeAngle);
-  }
-
-  function measureCoverGaps(cx, cy, firstSpokeAngle) {
-    const halfAngle = spokeAngle / 2;
-    const alignment = Math.cos(halfAngle);
-    const corners = [[-cx, -cy], [cx, -cy], [cx, cy], [-cx, cy]];
-    return Array.from({ length: spokeCount }, (_, index) => {
-      const start = firstSpokeAngle + index * spokeAngle;
-      const end = start + spokeAngle;
-      const startRay = { x: Math.cos(start), y: Math.sin(start) };
-      const endRay = { x: Math.cos(end), y: Math.sin(end) };
-      const midX = Math.cos(start + halfAngle);
-      const midY = Math.sin(start + halfAngle);
-      const rayLimit = ray => Math.min(cx / Math.abs(ray.x), cy / Math.abs(ray.y));
-      let reach = Math.max(rayLimit(startRay), rayLimit(endRay));
-      // A gap that straddles a corner needs to reach beyond both ray intersections.
-      for (const [x, y] of corners) {
-        const depth = x * midX + y * midY;
-        if (depth >= Math.hypot(x, y) * alignment) reach = Math.max(reach, depth / alignment);
-      }
-      return { startRay, endRay, reach: reach + 2 };
-    });
-  }
-
-  function coverBetweenSpokes(cx, cy, progress, firstSpokeAngle) {
-    if (progress >= 1) {
-      paint(white);
-      return;
-    }
-
-    const fillSteps = 1.45;
-    const position = progress * (spokeCount - 1 + fillSteps);
-    const coverGaps = measureCoverGaps(cx, cy, firstSpokeAngle);
-    context.globalAlpha = 1;
-    context.fillStyle = white;
-    context.beginPath();
-    // Each gap starts one step after the previous gap and grows along both spokes.
-    for (let index = 0; index < spokeCount && index < position; index++) {
-      const entry = clamp((position - index) / fillSteps);
-      const { startRay, endRay, reach } = coverGaps[index];
-      const length = reach * entry * (1.25 - 0.25 * entry);
-      context.moveTo(cx, cy);
-      context.lineTo(cx + startRay.x * length, cy + startRay.y * length);
-      context.lineTo(cx + endRay.x * length, cy + endRay.y * length);
-      context.closePath();
-    }
-    context.fill();
+    words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
+    dot(cx, cy, centerDotRadius, white, smooth(1 - scale / 0.3));
   }
 
   function drawStatements(time) {
