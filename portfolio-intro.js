@@ -159,7 +159,7 @@
     const radius = restingRadius * scale;
     const sweep = (time - scan) / scanTurnDuration;
     paint(dark);
-    const strokeWidth = 10 * scale;
+    const strokeWidth = 8 * scale;
     const labelAlpha = smooth(between(time, 0.12, 0.68)) * scale;
     const labelY = Math.min(height - 30, cy + restingRadius + height * 0.106);
     context.lineWidth = strokeWidth;
