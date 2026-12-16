@@ -185,36 +185,22 @@
     context.lineCap = 'butt';
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha * (1 - smooth(covering)));
 
-    if (time >= fill) coverBetweenSpokes(cx, cy, radius, covering);
+    if (time >= fill) coverBetweenSpokes(cx, cy, covering);
   }
 
-  function coverBetweenSpokes(cx, cy, radius, progress) {
+  function coverBetweenSpokes(cx, cy, progress) {
     if (progress >= 1) {
       paint(white);
       return;
     }
 
-    const position = progress * spokeCount;
-    const sector = Math.floor(position);
-    const startAngle = top + sector * spokeAngle;
-    const endAngle = startAngle + spokeAngle;
-    const cell = position - sector;
-    // The straight front of each triangular cell clears the corner at full reach.
-    const edge = (Math.hypot(cx, cy) + 1) / Math.cos(spokeAngle / 2);
-    const firstReach = mix(radius, edge, easeOut(between(cell, 0, 0.72)));
-    const nextReach = edge * easeOut(between(cell, 0.1, 0.86));
+    const boundary = top + progress * turn;
+    const edge = Math.hypot(cx, cy) + 1;
     context.globalAlpha = 1;
     context.fillStyle = white;
     context.beginPath();
     context.moveTo(cx, cy);
-    if (sector > 0) {
-      for (let index = 0; index <= sector; index++) {
-        const angle = top + index * spokeAngle;
-        context.lineTo(cx + Math.cos(angle) * edge, cy + Math.sin(angle) * edge);
-      }
-    }
-    context.lineTo(cx + Math.cos(startAngle) * firstReach, cy + Math.sin(startAngle) * firstReach);
-    context.lineTo(cx + Math.cos(endAngle) * nextReach, cy + Math.sin(endAngle) * nextReach);
+    context.arc(cx, cy, edge, top, boundary);
     context.closePath();
     context.fill();
   }
