@@ -24,7 +24,7 @@
   const scanTurnDuration = 0.95;
   const scanEnd = splitEnd + 2 * scanTurnDuration;
   const fillStart = scanEnd - 0.12;
-  const fillEnd = scanEnd + scanTurnDuration;
+  const fillEnd = fillStart + 1.45;
   const thoughtsStart = fillEnd + 0.52;
   const phases = {
     scan: splitEnd,
@@ -147,7 +147,7 @@
     const scanStrength = 1 - smooth(between(time, fill, scanEnd));
     const sweep = (time - scan) / scanTurnDuration;
     paint(dark);
-    const strokeWidth = 2 * centerDotRadius;
+    const strokeWidth = 10;
     const labelAlpha = smooth(between(time, 0.12, 0.68));
     const labelY = Math.min(height - 30, cy + radius + height * 0.106);
     context.lineWidth = strokeWidth;
@@ -161,7 +161,8 @@
       const y = Math.sin(angle) * reach;
       context.beginPath();
       if (stretch < 0.42) {
-        context.ellipse(cx, cy, centerDotRadius + reach, centerDotRadius, angle, 0, turn);
+        const halfWidth = mix(centerDotRadius, strokeWidth / 2, stretch / 0.42);
+        context.ellipse(cx, cy, halfWidth + reach, halfWidth, angle, 0, turn);
         context.fillStyle = idleDotColor;
         context.fill();
       } else {
@@ -174,7 +175,7 @@
       drawSplittingSpokes(cx, cy, radius, between(time, stretchDuration, splitEnd));
     } else {
       const hubShade = '#999999';
-      const hubEdge = Math.min(radius, (centerDotRadius + 1) / Math.sin(spokeAngle / 2));
+      const hubEdge = Math.min(radius, (strokeWidth / 2 + 1) / Math.sin(spokeAngle / 2));
       for (let index = 0; index < spokeCount; index++) {
         const angle = top + index * spokeAngle;
         const x = Math.cos(angle);
