@@ -21,22 +21,24 @@
   const spokeDuration = 0.15;
   const scanStart = stretchDuration + (spokeCount / 2 - 1) * spokeDuration + 0.43;
   const scanTurnDuration = 0.95;
+  const coverTurnDuration = 2.4;
+  const extraCoverTime = coverTurnDuration - scanTurnDuration;
   const phases = {
     scan: scanStart,
     fill: scanStart + 2 * scanTurnDuration,
-    thoughts: 4.75,
-    replace: 6.6,
-    invert: 7.2,
-    exit: 8.26,
-    return: 9.48,
-    grid: 10.36,
-    swirl: 11.86,
-    bloom: 13.22,
-    follow: 15.08,
-    ripple: 17.02,
-    finish: 19.24,
+    thoughts: 4.75 + extraCoverTime,
+    replace: 6.6 + extraCoverTime,
+    invert: 7.2 + extraCoverTime,
+    exit: 8.26 + extraCoverTime,
+    return: 9.48 + extraCoverTime,
+    grid: 10.36 + extraCoverTime,
+    swirl: 11.86 + extraCoverTime,
+    bloom: 13.22 + extraCoverTime,
+    follow: 15.08 + extraCoverTime,
+    ripple: 17.02 + extraCoverTime,
+    finish: 19.24 + extraCoverTime,
   };
-  const stillFrames = [11.6, 14.85, 17.88];
+  const stillFrames = [phases.grid + 1.24, phases.bloom + 1.63, phases.ripple + 0.86];
   const stillDuration = 1.35;
   const pauseDelay = 0.24;
 
@@ -108,7 +110,7 @@
     const { scan, fill } = phases;
     const cx = width / 2;
     const cy = height / 2;
-    const covering = between(time, fill, fill + scanTurnDuration);
+    const covering = between(time, fill, fill + coverTurnDuration);
     const radius = Math.min(208, height * 0.231, width * 0.34);
     const scanning = time >= scan && time < fill;
     const sweep = (time - scan) / scanTurnDuration;
@@ -169,8 +171,7 @@
     const position = progress * spokeCount;
     const sector = Math.floor(position);
     const startAngle = top + sector * sectorAngle;
-    const nextAngle = startAngle + sectorAngle;
-    const boundary = mix(startAngle, nextAngle, smooth(position - sector));
+    const boundary = startAngle + sectorAngle * smooth(position - sector);
     const edge = Math.hypot(width, height);
     context.globalAlpha = 1;
     context.fillStyle = white;
@@ -179,15 +180,6 @@
     context.arc(cx, cy, edge, top, boundary);
     context.closePath();
     context.fill();
-
-    context.lineWidth = centerDotRadius * 2;
-    context.strokeStyle = white;
-    context.beginPath();
-    for (const angle of [startAngle, nextAngle]) {
-      context.moveTo(cx, cy);
-      context.lineTo(cx + Math.cos(angle) * edge, cy + Math.sin(angle) * edge);
-    }
-    context.stroke();
   }
 
   function drawStatements(time) {
