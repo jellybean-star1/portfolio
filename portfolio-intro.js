@@ -16,28 +16,38 @@
   const fontFamily = 'Alexandria, sans-serif';
   const centerDotRadius = 6;
   const idleDotColor = '#dedede';
-  const stretchDuration = 0.20;
+  const stretchDuration = 0.14;
+  const splitEnd = 0.68;
   const spokeCount = 12;
-  const spokeDuration = 0.15;
-  const scanStart = stretchDuration + (spokeCount / 2 - 1) * spokeDuration + 0.43;
+  const spokeAngle = turn / spokeCount;
+  const seedAngle = top - 0.68;
+  const scanStart = splitEnd + 0.18;
   const scanTurnDuration = 0.95;
   const coverTurnDuration = 2.4;
-  const extraCoverTime = coverTurnDuration - scanTurnDuration;
+  const fillStart = scanStart + 2 * scanTurnDuration;
+  const thoughtsStart = fillStart + coverTurnDuration + 0.52;
   const phases = {
     scan: scanStart,
-    fill: scanStart + 2 * scanTurnDuration,
-    thoughts: 4.75 + extraCoverTime,
-    replace: 6.6 + extraCoverTime,
-    invert: 7.2 + extraCoverTime,
-    exit: 8.26 + extraCoverTime,
-    return: 9.48 + extraCoverTime,
-    grid: 10.36 + extraCoverTime,
-    swirl: 11.86 + extraCoverTime,
-    bloom: 13.22 + extraCoverTime,
-    follow: 15.08 + extraCoverTime,
-    ripple: 17.02 + extraCoverTime,
-    finish: 19.24 + extraCoverTime,
+    fill: fillStart,
+    thoughts: thoughtsStart,
+    replace: thoughtsStart + 1.85,
+    invert: thoughtsStart + 2.45,
+    exit: thoughtsStart + 3.51,
+    return: thoughtsStart + 4.73,
+    grid: thoughtsStart + 5.61,
+    swirl: thoughtsStart + 7.11,
+    bloom: thoughtsStart + 8.47,
+    follow: thoughtsStart + 10.33,
+    ripple: thoughtsStart + 12.27,
+    finish: thoughtsStart + 14.49,
   };
+  const spokeSplits = [
+    { parent: 0, steps: 2, start: 0.02, end: 0.62 },
+    { parent: 1, steps: 4, start: 0.17, end: 0.75 },
+    { parent: 0, steps: 1, start: 0.34, end: 0.68 },
+    { parent: 1, steps: 3, start: 0.48, end: 0.87 },
+    { parent: 2, steps: 5, start: 0.61, end: 0.96 },
+  ];
   const stillFrames = [phases.grid + 1.24, phases.bloom + 1.63, phases.ripple + 0.86];
   const stillDuration = 1.35;
   const pauseDelay = 0.24;
@@ -106,6 +116,28 @@
     context.fillText(text, x, y);
   }
 
+  function drawSplittingSpokes(cx, cy, radius, progress) {
+    const rotation = mix(seedAngle, top + 3 * spokeAngle, smooth(progress));
+    const offsets = [0];
+    for (const { parent, steps, start, end } of spokeSplits) {
+      if (progress <= start) break;
+      const separation = smooth(between(progress, start, end));
+      offsets.push(mix(offsets[parent], steps * spokeAngle, separation));
+    }
+
+    const shade = Math.round(mix(222, 153, smooth(progress)));
+    context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
+    context.beginPath();
+    for (const offset of offsets) {
+      const angle = rotation + offset;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+      context.moveTo(cx - x, cy - y);
+      context.lineTo(cx + x, cy + y);
+    }
+    context.stroke();
+  }
+
   function drawConnecting(time) {
     const { scan, fill } = phases;
     const cx = width / 2;
@@ -124,7 +156,7 @@
     if (time < stretchDuration) {
       const stretch = between(time, 0, stretchDuration);
       const reach = radius * easeOut(stretch);
-      const angle = top - 0.68 * (1 - smooth(stretch));
+      const angle = seedAngle;
       const x = Math.cos(angle) * reach;
       const y = Math.sin(angle) * reach;
       context.beginPath();
@@ -138,20 +170,17 @@
         context.lineTo(cx + x, cy + y);
         context.stroke();
       }
+    } else if (time < splitEnd) {
+      drawSplittingSpokes(cx, cy, radius, between(time, stretchDuration, splitEnd));
     } else {
       for (let index = 0; index < spokeCount; index++) {
-        const pair = index % (spokeCount / 2);
-        const start = stretchDuration + (pair - 1) * spokeDuration;
-        const growth = pair === 0 ? 1 : easeOut(between(time, start, start + spokeDuration));
-        if (!growth) continue;
-        const angle = top + index / spokeCount * turn;
+        const angle = top + index * spokeAngle;
         const distance = (sweep - index / spokeCount + 2) % 1;
         const shade = scanning ? Math.round(mix(96, 252, (1 - distance) ** 3)) : 153;
-        const reach = radius * growth;
         context.strokeStyle = `rgb(${shade}, ${shade}, ${shade})`;
         context.beginPath();
         context.moveTo(cx, cy);
-        context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+        context.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
         context.stroke();
       }
     }
@@ -167,11 +196,10 @@
       return;
     }
 
-    const sectorAngle = turn / spokeCount;
     const position = progress * spokeCount;
     const sector = Math.floor(position);
-    const startAngle = top + sector * sectorAngle;
-    const boundary = startAngle + sectorAngle * smooth(position - sector);
+    const startAngle = top + sector * spokeAngle;
+    const boundary = startAngle + spokeAngle * smooth(position - sector);
     const edge = Math.hypot(width, height);
     context.globalAlpha = 1;
     context.fillStyle = white;
