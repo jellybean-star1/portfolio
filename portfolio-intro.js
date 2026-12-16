@@ -210,23 +210,22 @@
       return;
     }
 
-    const riseTime = 0.22;
-    const lastAngle = Math.min(1, progress / (1 - riseTime));
-    const samples = spokeCount * 12;
-    const segments = Math.ceil(lastAngle * samples);
+    const fillSteps = 1.45;
+    const position = progress * (spokeCount - 1 + fillSteps);
     const edge = Math.hypot(cx, cy) + 2;
     context.globalAlpha = 1;
     context.fillStyle = white;
     context.beginPath();
-    context.moveTo(cx, cy);
-    // Neighboring angles start before the previous angles reach the screen edge.
-    for (let index = 0; index <= segments; index++) {
-      const fraction = Math.min(lastAngle, index / samples);
-      const angle = top + fraction * turn;
-      const reach = edge * smooth((progress - fraction * (1 - riseTime)) / riseTime);
-      context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+    // Each gap starts one step after the previous gap and grows along both spokes.
+    for (let index = 0; index < spokeCount && index < position; index++) {
+      const entry = clamp((position - index) / fillSteps);
+      const reach = edge * entry * (2 - entry);
+      const startAngle = top + index * spokeAngle;
+      const endAngle = top + (index + 1) * spokeAngle;
+      context.moveTo(cx, cy);
+      context.arc(cx, cy, reach, startAngle, endAngle);
+      context.closePath();
     }
-    context.closePath();
     context.fill();
   }
 
