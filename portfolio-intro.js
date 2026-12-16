@@ -22,8 +22,9 @@
   const spokeAngle = turn / spokeCount;
   const seedAngle = top - 0.68;
   const scanTurnDuration = 0.95;
-  const fillStart = splitEnd + 3 * scanTurnDuration;
-  const fillEnd = fillStart + 0.58;
+  const fillStart = splitEnd + scanTurnDuration;
+  const revealEnd = fillStart + scanTurnDuration;
+  const fillEnd = revealEnd + 0.38;
   const thoughtsStart = fillEnd + 0.52;
   const phases = {
     scan: splitEnd,
@@ -141,26 +142,18 @@
     const { scan, fill } = phases;
     const cx = width / 2;
     const cy = height / 2;
-    paint(dark);
+    const restingRadius = Math.min(208, height * 0.231, width * 0.34);
+    const radius = restingRadius * 0.84;
+    const strokeWidth = restingRadius * 0.038;
+    const labelY = Math.min(height - 30, cy + restingRadius + height * 0.106);
     if (time >= fill) {
-      if (time >= fillEnd) {
-        paint(white);
-      } else {
-        const opening = between(time, fill, fillEnd);
-        const reach = mix(centerDotRadius, Math.hypot(cx, cy) + 1, opening ** 1.35);
-        dot(cx, cy, reach);
-      }
+      drawPrismReveal(time, cx, cy, radius, strokeWidth, labelY);
       return;
     }
 
-    const restingRadius = Math.min(208, height * 0.231, width * 0.34);
+    paint(dark);
     const sweep = (time - scan) / scanTurnDuration;
-    const rotatingTurns = Math.max(0, sweep - 1);
-    const scale = 1 - smooth(rotatingTurns / 2);
-    const radius = restingRadius * 0.84 * scale;
-    const strokeWidth = restingRadius * 0.038 * scale;
-    const labelAlpha = smooth(between(time, 0.12, 0.68)) * (1 - smooth(between(sweep, 2.65, 3)));
-    const labelY = Math.min(height - 30, cy + restingRadius + height * 0.106);
+    const labelAlpha = smooth(between(time, 0.12, 0.68));
     context.lineWidth = strokeWidth;
     context.lineCap = 'round';
 
@@ -188,10 +181,10 @@
       const hubShade = '#999999';
       const hubEdge = (strokeWidth / 2 + 1) / Math.sin(spokeAngle / 2);
       for (let index = 0; index < spokeCount; index++) {
-        const angle = top + index * spokeAngle + rotatingTurns * turn;
+        const angle = top + index * spokeAngle;
         const x = Math.cos(angle);
         const y = Math.sin(angle);
-        const distance = (sweep - rotatingTurns - index / spokeCount + 2) % 1;
+        const distance = (sweep - index / spokeCount + 2) % 1;
         const highlight = Math.max((1 - distance) ** 3, smooth(1 - (1 - distance) * spokeCount / 2));
         const shade = Math.round(mix(96, 255, highlight));
         context.strokeStyle = hubShade;
@@ -212,7 +205,54 @@
     }
     context.lineCap = 'butt';
     words('CONNECTING', cx, labelY, white, Math.min(46, width * 0.082), 'center', labelAlpha);
-    dot(cx, cy, centerDotRadius, white, smooth(between(sweep, 2.65, 2.9)));
+  }
+
+  function drawPrismReveal(time, cx, cy, radius, strokeWidth, labelY) {
+    paint(white);
+    if (time >= fillEnd) return;
+
+    const rotation = between(time, fillStart, revealEnd);
+    const angle = top + rotation * turn;
+    const edge = Math.hypot(cx, cy);
+    const prismClose = smooth(between(rotation, 0.58, 1));
+    const prismRadius = mix(edge * 1.12, radius * 0.32, prismClose);
+    const prismWidth = mix(edge * 0.62, Math.max(2, strokeWidth * 0.55), prismClose);
+    const gradient = context.createLinearGradient(cx - prismRadius * 0.8, cy - prismRadius * 0.6,
+      cx + prismRadius * 0.8, cy + prismRadius * 0.6);
+    gradient.addColorStop(0, '#9dedff');
+    gradient.addColorStop(0.33, '#a3aaff');
+    gradient.addColorStop(0.66, '#ff8bcc');
+    gradient.addColorStop(1, '#ffe7a0');
+    const prismOpacity = 1 - smooth(between(time, revealEnd + 0.10, fillEnd));
+    drawRevealSpokes(cx, cy, angle, prismRadius, prismWidth, gradient, prismOpacity, 'square');
+
+    const blackClose = smooth(between(rotation, 0.04, 0.67));
+    const symbolRadius = radius * mix(1, 0.32, smooth(rotation));
+    const symbolWidth = strokeWidth * mix(1, 0.55, smooth(rotation));
+    const blackOpacity = 1 - smooth(between(rotation, 0.56, 0.70));
+    drawRevealSpokes(cx, cy, angle, mix(edge * 1.12, symbolRadius, blackClose),
+      mix(edge * 0.62, symbolWidth, blackClose), black, blackOpacity, 'square');
+
+    const symbolOpacity = 1 - smooth(between(rotation, 0.68, 0.85));
+    const shade = Math.round(mix(188, 248, smooth(between(rotation, 0.45, 0.68))));
+    drawRevealSpokes(cx, cy, angle, symbolRadius, symbolWidth, `rgb(${shade}, ${shade}, ${shade})`, symbolOpacity);
+    words('CONNECTING', cx, labelY, white,
+      Math.min(46, width * 0.082), 'center', 1 - smooth(between(rotation, 0, 0.23)));
+  }
+
+  function drawRevealSpokes(cx, cy, angle, radius, width, color, opacity, lineCap = 'round') {
+    if (opacity <= 0) return;
+    context.globalAlpha = opacity;
+    context.lineCap = lineCap;
+    context.lineWidth = width;
+    context.strokeStyle = color;
+    context.beginPath();
+    for (let index = 0; index < spokeCount; index++) {
+      const direction = angle + index * spokeAngle;
+      context.moveTo(cx, cy);
+      context.lineTo(cx + Math.cos(direction) * radius, cy + Math.sin(direction) * radius);
+    }
+    context.stroke();
   }
 
   function drawStatements(time) {
