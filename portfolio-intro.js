@@ -10,6 +10,7 @@
   const links = intro.querySelector('.portfolio-intro-links');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = '#161616';
+  const connectedDark = '#141414';
   const white = '#fff';
   const turn = Math.PI * 2;
   const top = -Math.PI / 2;
@@ -31,6 +32,10 @@
     exit: 8.03,
     black: 8.50,
     finish: 8.68,
+  };
+  const connection = {
+    white: 1.36, my: 1.40, signal: 1.76, connects: 2.43, to: 3.17, you: 3.91,
+    dark: 5.10, connected: 5.58, trace: 6.28, gather: 7.60, finish: 9.40,
   };
   const mix = (a, b, t) => a + (b - a) * t;
   const between = (time, start, end) => Math.max(0, Math.min(1, (time - start) / (end - start)));
@@ -206,6 +211,211 @@
     }
   }
 
+  function wipeWords(previous, next, x, y, size, color, progress, downward, alpha = 1) {
+    const band = size * 1.32;
+    const top = y - band / 2;
+    const filled = band * progress;
+    const cut = downward ? top + filled : top + band - filled;
+    const clips = downward
+      ? [[previous, cut, band - filled], [next, top, filled]]
+      : [[previous, top, band - filled], [next, cut, filled]];
+    for (const [word, yStart, amount] of clips) {
+      if (!word || amount <= 0) continue;
+      context.save();
+      context.beginPath();
+      context.rect(0, yStart, width, amount);
+      context.clip();
+      text(word, x, y, size, color, 'left', alpha);
+      context.restore();
+    }
+  }
+
+  function drawConnection(time, cx, cy) {
+    const size = Math.min(80, width * 0.119, height * 0.105);
+    if (time < connection.white) {
+      paint(dark);
+      const arriving = easeOut(between(time, 0, 0.53));
+      const x = mix(-20, cx, arriving);
+      const edge = Math.hypot(cx, cy) + 2;
+      const expansion = between(time, 0.56, connection.white);
+      const radius = Math.min(20, width * 0.043);
+      if (expansion > 0) {
+        context.strokeStyle = white;
+        context.lineWidth = mix(3, 30, expansion);
+        context.globalAlpha = 1 - smooth(between(expansion, 0.71, 1));
+        context.beginPath();
+        context.arc(cx, cy, mix(radius, edge * 1.38, expansion), 0, turn);
+        context.stroke();
+      }
+      circle(x, cy, mix(radius, edge, expansion ** 1.25), white);
+      return;
+    }
+    if (time < connection.dark) {
+      paint(white);
+      drawConnectionWords(time, cx, size);
+      return;
+    }
+    paint(connectedDark);
+    drawConnected(time, cx, cy, size);
+  }
+
+  function connectionX(time, cx) {
+    const start = connection.connects;
+    const entering = easeOut(between(time, start, start + 0.50));
+    const drift = between(time, start, connection.dark);
+    const resting = cx + width * mix(0.06, 0, drift);
+    return mix(width * 1.22, resting, entering);
+  }
+
+  function drawConnectionWords(time, cx, size) {
+    const leaving = smooth(between(time, 4.55, connection.dark));
+    const alpha = 1 - leaving;
+    const drifting = (start, distance) => distance * between(time, start, connection.dark);
+    const enter = (start, from, to) => mix(from, to, easeOut(between(time, start, start + 0.5)));
+    const myY = enter(connection.my, -size, height * 0.188) + drifting(connection.my, size * 0.20) + height * 0.75 * leaving;
+    const signalX = enter(connection.signal, -size * 5.5, cx - size * 3.12) + drifting(connection.signal, size * 0.35) + width * 0.55 * leaving;
+    const toX = enter(connection.to, -size * 1.5, cx - size * 0.86) + drifting(connection.to, size * 0.24) + width * 0.55 * leaving;
+    const youY = height * 0.816 + drifting(connection.you, size * 0.19) + height * 0.32 * leaving;
+
+    if (time >= connection.my) text('MY', cx + size * 0.5, myY, size, connectedDark, 'center', alpha);
+    if (time >= connection.signal) {
+      const [old, next, start] = time < connection.to
+        ? ['SIGNAL', 'THOUGHT', connection.connects]
+        : time < connection.you
+          ? ['THOUGHT', 'ACTION', connection.to]
+          : ['ACTION', 'SIGNAL', connection.you];
+      wipeWords(old, next, signalX, height * 0.335, size, connectedDark,
+        smooth(between(time, start, start + 0.39)), true, alpha);
+    }
+    if (time >= connection.connects) {
+      text('CONNECTS', connectionX(time, cx), height / 2, size, connectedDark, 'center');
+    }
+    if (time >= connection.to) text('TO', toX, height * 0.65, size, connectedDark, 'left', alpha);
+    if (time >= connection.you) {
+      context.font = `500 ${size}px ${font}`;
+      wipeWords('', 'YOU', cx - size * 0.70 - context.measureText('YOU').width / 2,
+        youY, size, connectedDark, smooth(between(time, connection.you, connection.you + 0.42)), true, alpha);
+    }
+  }
+
+  function getMenuLayout(cx, cy) {
+    const scale = Math.min(width / 820, height / 900);
+    const circles = [[-221, -167, 171], [99, -83, 271], [-40, 143, 260]];
+    const labels = [[-285, -190], [196, -172], [52, 44], [-96, 232]];
+    return {
+      scale,
+      circles: circles.map(([x, y, r]) => ({x: cx + x * scale, y: cy + y * scale, r: r * scale})),
+      labels: labels.map(([x, y]) => [cx + x * scale, cy + y * scale]),
+    };
+  }
+
+  function drawConnected(time, cx, cy, size) {
+    context.font = `500 ${size}px ${font}`;
+    const stemWidth = context.measureText('CONNECT').width;
+    const oldWidth = context.measureText('CONNECTS').width;
+    const newWidth = context.measureText('CONNECTED.').width;
+    const noPeriodWidth = context.measureText('CONNECTED').width;
+    const change = smooth(between(time, connection.connected, connection.connected + 0.44));
+    const trace = connection.trace;
+    const periodX = cx - newWidth / 2 + (newWidth + noPeriodWidth) / 2;
+    const periodY = cy + size * 0.33;
+    const radius = Math.min(width * 0.44, height * 0.35);
+    const angle = Math.atan2(periodY - cy, periodX - cx);
+    const rimX = cx + Math.cos(angle) * radius;
+    const rimY = cy + Math.sin(angle) * radius;
+    const morph = smooth(between(time, connection.gather, connection.gather + 0.76));
+    const alpha = 1 - morph;
+    const x = cx - mix(oldWidth, newWidth, change) / 2;
+
+    if (time < trace) {
+      text('CONNECT', x, cy, size, white, 'left');
+      wipeWords('S', 'ED.', x + stemWidth, cy, size, white, change, false);
+      return;
+    }
+    text('CONNECTED', mix(x, cx - noPeriodWidth / 2, smooth(between(time, trace, trace + 0.25))),
+      cy, size, white, 'left', alpha);
+
+    const menu = getMenuLayout(cx, cy);
+    const first = menu.circles[0];
+    const circles = [
+      {
+        x: mix(cx, first.x, morph), y: mix(cy, first.y, morph), r: mix(radius, first.r, morph),
+        start: angle, progress: smooth(between(time, trace + 0.18, trace + 1.04)),
+      },
+      {...menu.circles[1], start: -2.37, progress: smooth(between(time, connection.gather + 0.25, connection.gather + 1.19))},
+      {...menu.circles[2], start: -1.86, progress: smooth(between(time, connection.gather + 0.65, connection.gather + 1.66))},
+    ];
+    drawCircleNetwork(circles, Math.max(1.5, 4 * menu.scale), menu.scale);
+    const transferring = smooth(between(time, trace, trace + 0.18));
+    const returning = smooth(between(time, trace + 1.04, connection.gather));
+    if (transferring < 1 || returning > 0 && returning < 1) {
+      const travel = transferring * (1 - returning);
+      circle(mix(periodX, rimX, travel), mix(periodY, rimY, travel), Math.max(2, size * 0.053), white);
+    }
+  }
+
+  function drawCircleNetwork(circles, weight, scale) {
+    context.strokeStyle = white;
+    context.lineCap = 'round';
+    context.lineWidth = weight;
+    for (const {x, y, r, start, progress} of circles) {
+      if (progress <= 0) continue;
+      const tip = start + turn * progress;
+      context.beginPath();
+      context.arc(x, y, r, start, tip);
+      context.stroke();
+      if (progress < 1) circle(x + Math.cos(tip) * r, y + Math.sin(tip) * r, weight * 0.73, white);
+    }
+    for (let i = 0; i < circles.length - 1; i++) {
+      for (let j = i + 1; j < circles.length; j++) drawCircleJoins(circles[i], circles[j], scale);
+    }
+  }
+
+  function drawCircleJoins(a, b, scale) {
+    if (a.progress <= 0 || b.progress <= 0) return;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance >= a.r + b.r || distance <= Math.abs(a.r - b.r)) return;
+    const along = (a.r ** 2 - b.r ** 2 + distance ** 2) / (2 * distance);
+    const height = Math.sqrt(a.r ** 2 - along ** 2);
+    const ux = dx / distance;
+    const uy = dy / distance;
+    for (const side of [-1, 1]) {
+      const x = a.x + along * ux - side * height * uy;
+      const y = a.y + along * uy + side * height * ux;
+      const angleA = Math.atan2(y - a.y, x - a.x);
+      const angleB = Math.atan2(y - b.y, x - b.x);
+      const reached = (c, angle) => c.progress === 1 ? 1 : (c.progress - ((angle - c.start + turn * 2) % turn) / turn);
+      const spread = smooth(between(Math.min(reached(a, angleA), reached(b, angleB)), 0, 0.045));
+      if (!spread) continue;
+
+      const tips = [angleA - Math.PI / 2, angleA + Math.PI / 2, angleB - Math.PI / 2, angleB + Math.PI / 2]
+        .map(angle => (angle + turn) % turn).sort((a, b) => a - b);
+      const reach = Math.max(5, 27 * scale) * spread;
+      const points = tips.map(angle => [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach]);
+      context.fillStyle = white;
+      context.beginPath();
+      context.moveTo(...points[0]);
+      for (const tip of [...points.slice(1), points[0]]) context.quadraticCurveTo(x, y, ...tip);
+      context.closePath();
+      context.fill();
+    }
+  }
+
+  function drawMenu() {
+    paint(connectedDark);
+    const menu = getMenuLayout(width / 2, height / 2);
+    drawCircleNetwork(menu.circles.map(circle => ({...circle, progress: 1, start: 0})),
+      Math.max(1.5, 4 * menu.scale), menu.scale);
+    for (const [index, link] of [...links.children].entries()) {
+      const [x, y] = menu.labels[index];
+      link.style.setProperty('--link-x', `${x}px`);
+      link.style.setProperty('--link-y', `${y}px`);
+    }
+    links.style.setProperty('--link-size', `${Math.max(14, 36 * menu.scale)}px`);
+  }
+
   function draw(time) {
     const cx = width / 2;
     const cy = height / 2;
@@ -215,8 +425,10 @@
       paint(dark);
       if (time < scene.stretch) drawOpening(time, cx, cy);
       else drawLoader(time, cx, cy);
-    } else {
+    } else if (time < scene.finish) {
       drawStatements(time, cx, cy);
+    } else {
+      drawConnection(time - scene.finish, cx, cy);
     }
   }
 
@@ -224,7 +436,8 @@
     intro.dataset.phase = 'complete';
     intro.removeAttribute('aria-busy');
     intro.toggleAttribute('data-fade-in', !reducedMotion.matches);
-    canvas.hidden = true;
+    canvas.hidden = false;
+    drawMenu();
     caption.hidden = true;
     glow.hidden = true;
     trigger.hidden = true;
@@ -235,14 +448,9 @@
   let focusOnFinish = false;
   function tick(now) {
     const elapsed = Math.max(0, (now - startTime) / 1000);
-    if (elapsed >= scene.finish) {
+    if (elapsed >= scene.finish + connection.finish) {
       startTime = undefined;
-      intro.dataset.phase = 'paused';
-      intro.removeAttribute('aria-busy');
-      canvas.hidden = true;
-      trigger.setAttribute('aria-label', '포트폴리오 열기');
-      trigger.hidden = false;
-      if (focusOnFinish) trigger.focus({preventScroll: true});
+      showPortfolio(focusOnFinish);
       return;
     }
     draw(elapsed);
@@ -255,6 +463,7 @@
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    if (intro.dataset.phase === 'complete') drawMenu();
   }
 
   links.hidden = true;
@@ -266,7 +475,8 @@
   trigger.addEventListener('click', event => {
     if (startTime !== undefined) return;
     focusOnFinish = event.detail === 0;
-    if (intro.dataset.phase === 'paused' || reducedMotion.matches) {
+    if (reducedMotion.matches) {
+      resize();
       showPortfolio(focusOnFinish);
       return;
     }

@@ -79,16 +79,12 @@ body {
   font-weight: 300;
 }
 
-.portfolio-intro[data-phase]:not([data-phase="complete"]) .portfolio-intro-title {
+.portfolio-intro[data-phase] .portfolio-intro-title {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.portfolio-intro[data-phase="paused"] {
-  background: #000;
 }
 
 .portfolio-intro-canvas {
@@ -165,23 +161,23 @@ body {
   filter: brightness(0.82);
 }
 
-.portfolio-intro-glow::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
+.portfolio-intro-glow {
+  --prism-gradient:
     radial-gradient(ellipse 38% 40% at 42% 43%, rgb(123 231 255 / 31%), transparent 100%),
     radial-gradient(ellipse 41% 38% at 58% 44%, rgb(255 109 210 / 27%), transparent 100%),
     radial-gradient(ellipse 38% 43% at 51% 60%, rgb(255 220 129 / 23%), transparent 100%);
 }
 
+.portfolio-intro-glow::before,
 .portfolio-intro-glow::after {
   content: "";
   position: absolute;
   inset: 0;
+  background: var(--prism-gradient);
+}
+
+.portfolio-intro-glow::after {
   opacity: 0;
-  background: conic-gradient(from -30deg, #9dedff, #ff8bcc, #ffe7a0, #9dedff);
-  mask-image: radial-gradient(circle closest-side, transparent 45%, #000 68%, transparent 87%);
 }
 
 .portfolio-intro-trigger::before {
@@ -210,14 +206,14 @@ body {
 
 @keyframes intro-prism-ripple {
   from {
-    transform: scale(0.07);
-    opacity: 0.62;
+    transform: scale(0.22);
+    opacity: 0.82;
   }
   40% {
-    opacity: 0.44;
+    opacity: 0.52;
   }
   to {
-    transform: scale(1.43);
+    transform: scale(1.61);
     opacity: 0;
   }
 }
@@ -230,33 +226,28 @@ body {
 
 .intro-link {
   position: absolute;
-  top: 73%;
+  top: var(--link-y, 68%);
+  left: var(--link-x, 50%);
   display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 21px;
-  min-width: 64px;
-  min-height: 58px;
-  padding: 12px 8px 6px;
-  transform: translate(-50%, -15px);
+  place-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  transform: translate(-50%, -50%);
   color: #fff;
-  font: 500 12px/1.4 "Alexandria", sans-serif;
+  font: 500 var(--link-size, clamp(12px, 3.4vw, 18px))/1.25 "Alexandria", sans-serif;
   text-decoration: none;
+  white-space: nowrap;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
 }
 
-.intro-link-about::before {
-  content: "";
+.intro-link:hover {
+  text-shadow: 0 0 13px rgb(255 255 255 / 55%);
 }
 
-.intro-link-about::before,
-.intro-project-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
+.intro-link-about { top: var(--link-y, 48%); }
+.intro-link-first { left: var(--link-x, 20%); }
+.intro-link-third { left: var(--link-x, 80%); }
 
 @keyframes intro-content-appear {
   from {
@@ -277,19 +268,15 @@ body {
     animation: intro-prism-ripple 720ms cubic-bezier(0.16, 0.52, 0.32, 1);
   }
 
-  .portfolio-intro[data-fade-in] .portfolio-intro-title {
-    animation: intro-content-appear 540ms ease-out both;
-  }
-
   .portfolio-intro[data-fade-in] .portfolio-intro-links {
-    animation: intro-content-appear 650ms ease-out 170ms both;
+    animation: intro-content-appear 540ms ease-out both;
   }
 }
 
-:is(.intro-link, .portfolio-intro-trigger)::after {
+.portfolio-intro-trigger::after {
   content: "";
   position: absolute;
-  top: 15px;
+  top: 50%;
   left: 50%;
   width: 36px;
   height: 36px;
@@ -306,29 +293,8 @@ body {
   pointer-events: none;
 }
 
-.portfolio-intro-trigger::after {
-  top: 50%;
-}
-
-.intro-link-about {
-  top: 50%;
-  left: 50%;
-}
-
-.intro-link-first {
-  left: 30%;
-}
-
-.intro-link-second {
-  left: 50%;
-}
-
-.intro-link-third {
-  left: 70%;
-}
-
 @media (hover: hover) {
-  :is(.intro-link, .portfolio-intro-trigger):hover::after {
+  .portfolio-intro-trigger:hover::after {
     opacity: 0.8;
   }
 }
@@ -337,7 +303,7 @@ body {
   outline-color: #f7f4ee;
 }
 
-:is(.intro-link, .portfolio-intro-trigger):focus-visible::after {
+.portfolio-intro-trigger:focus-visible::after {
   opacity: 0.8;
 }
 
@@ -591,37 +557,6 @@ body {
 
 /* 1. 600px 이하 좁은 폭 배치 전환 규칙 */
 @media (max-width: 600px) {
-  .portfolio-intro-links {
-    --project-step: clamp(44px, 11dvh, 82px);
-  }
-
-  .intro-link:not(.intro-link-about) {
-    left: 50%;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-height: 44px;
-    padding: 0 12px 0 19px;
-    transform: translate(-22px, -50%);
-  }
-
-  .intro-link:not(.intro-link-about)::after {
-    top: 50%;
-    left: 22px;
-  }
-
-  .intro-link-first {
-    top: calc(50% + var(--project-step));
-  }
-
-  .intro-link-second {
-    top: calc(50% + 2 * var(--project-step));
-  }
-
-  .intro-link-third {
-    top: calc(50% + 3 * var(--project-step));
-  }
-
   .character-browser {
     grid-template-columns: minmax(0, 1fr);
   }
