@@ -17,19 +17,20 @@
   const font = 'Alexandria, sans-serif';
   const dotRadius = 6;
   const scene = {
-    stretch: 0.88,
-    stretchEnd: 1.22,
-    split: 1.59,
-    scan: 2.20,
-    burst: 3.82,
-    white: 4.19,
-    arrival: 4.65,
-    settled: 5.21,
-    invert: 5.76,
-    answer: 6.20,
-    exit: 7.37,
-    black: 7.98,
-    finish: 8.20,
+    stretch: 1.70,
+    stretchEnd: 2.04,
+    split: 2.41,
+    scan: 3.02,
+    burst: 4.64,
+    white: 5.16,
+    dot: 5.52,
+    arrival: 5.68,
+    settled: 6.27,
+    invert: 7.25,
+    answer: 7.69,
+    exit: 9.24,
+    black: 9.85,
+    finish: 10.07,
   };
   const mix = (a, b, t) => a + (b - a) * t;
   const between = (time, start, end) => Math.max(0, Math.min(1, (time - start) / (end - start)));
@@ -71,15 +72,13 @@
 
   function drawOpening(time, cx, cy) {
     const progress = between(time, 0, scene.stretch);
-    const wipe = smooth(between(progress, 0.59, 0.91));
+    const wipe = smooth(between(progress, 0.08, 0.38));
     const size = labelSize();
     context.font = `500 ${size}px ${font}`;
     const signal = context.measureText('SIGNAL').width;
     const thought = context.measureText('THOUGHT').width;
-    const shift = (signal - thought) / 2;
-    caption.style.setProperty('--shift-m', `${shift * smooth(between(progress, 0.02, 0.32))}px`);
-    caption.style.setProperty('--shift-y', `${shift * smooth(between(progress, 0.13, 0.44))}px`);
-    caption.style.setProperty('--shift-word', `${shift * smooth(between(progress, 0.26, 0.58))}px`);
+    const shift = (signal - thought) / 2 * smooth(between(progress, 0.42, 0.66));
+    caption.style.setProperty('--caption-shift', `${shift}px`);
     caption.style.setProperty('--wipe', `${wipe * 100}%`);
     caption.style.opacity = 1 - smooth(between(progress, 0.93, 1));
     glow.style.opacity = 1 - smooth(between(progress, 0.76, 1));
@@ -123,10 +122,10 @@
     } else {
       const expanding = between(time, scene.burst, scene.white);
       const edge = Math.hypot(cx, cy);
-      const spread = expanding ** 1.25;
+      const spread = expanding ** 1.6;
       reach = mix(radius, edge * 1.32, spread);
       thickness = mix(thickness, edge * 0.92, spread);
-      angles = Array.from({length: 4}, (_, i) => i * Math.PI / 4 + easeOut(expanding) * Math.PI / 22);
+      angles = Array.from({length: 4}, (_, i) => i * Math.PI / 4 + smooth(expanding) * Math.PI / 12);
     }
 
     context.lineCap = time >= scene.burst ? 'butt' : 'round';
@@ -156,13 +155,14 @@
     const light = time < scene.invert;
     const ink = light ? dark : white;
     paint(light ? white : dark);
-    if (time < scene.arrival) return;
+    if (time < scene.dot) return;
 
     const narrow = width <= 600;
     const radius = Math.min(6, width * 0.018);
     const gap = Math.min(27, width * 0.043);
     const size = Math.min(34, width * (narrow ? 0.048 : 0.024), height * 0.10);
     const arrival = easeOut(between(time, scene.arrival, scene.settled));
+    const dotArrival = easeOut(between(time, scene.dot, scene.settled - 0.10));
     const exit = smooth(between(time, scene.exit, scene.black));
     const travel = (cx + radius + size * 4 + gap) * exit;
     const dotShift = Math.max(0, travel - gap);
@@ -175,15 +175,17 @@
     const actionEdge = cx - radius - gap - context.measureText('ACTION').actualBoundingBoxRight;
     const entrance = mix(-cx - radius, 0, arrival);
     const actionX = actionEdge + entrance + travel;
-    const dotX = cx + entrance + dotShift;
+    const dotX = mix(-radius, cx, dotArrival) + dotShift;
     context.globalAlpha = 1;
     if (fade > 0) circle(dotX, cy, radius * fade, ink);
 
-    if (light) {
-      const actionWidth = narrow ? 0 : context.measureText(' ACTION').width;
-      text('THOUGHT BECOMES', actionX - actionWidth, y - (narrow ? size * 0.95 : 0), size, ink, 'right');
+    if (time >= scene.arrival) {
+      if (light) {
+        const actionWidth = narrow ? 0 : context.measureText(' ACTION').width;
+        text('THOUGHT BECOMES', actionX - actionWidth, y - (narrow ? size * 0.95 : 0), size, ink, 'right');
+      }
+      text('ACTION', actionX, y, size, ink, 'right', fade);
     }
-    text('ACTION', actionX, y, size, ink, 'right', fade);
 
     if (wipe > 0 && fade > 0) {
       const x = dotX + radius + gap;
