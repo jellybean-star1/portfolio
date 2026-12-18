@@ -6,6 +6,7 @@
 
   const trigger = intro.querySelector('.portfolio-intro-trigger');
   const caption = intro.querySelector('.portfolio-intro-caption');
+  const glow = intro.querySelector('.portfolio-intro-glow');
   const links = intro.querySelector('.portfolio-intro-links');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = '#161616';
@@ -70,32 +71,18 @@
 
   function drawOpening(time, cx, cy) {
     const progress = between(time, 0, scene.stretch);
-    const wipe = smooth(between(progress, 0, 0.80));
+    const wipe = smooth(between(progress, 0.59, 0.91));
     const size = labelSize();
     context.font = `500 ${size}px ${font}`;
     const signal = context.measureText('SIGNAL').width;
     const thought = context.measureText('THOUGHT').width;
-    caption.style.setProperty('--word-width', `${mix(signal, thought, wipe)}px`);
+    const shift = (signal - thought) / 2;
+    caption.style.setProperty('--shift-m', `${shift * smooth(between(progress, 0.02, 0.32))}px`);
+    caption.style.setProperty('--shift-y', `${shift * smooth(between(progress, 0.13, 0.44))}px`);
+    caption.style.setProperty('--shift-word', `${shift * smooth(between(progress, 0.26, 0.58))}px`);
     caption.style.setProperty('--wipe', `${wipe * 100}%`);
-    caption.style.opacity = 1 - smooth(between(progress, 0.84, 1));
-
-    const rippleRadius = mix(dotRadius, Math.min(width, height) * 0.42, easeOut(progress));
-    const rippleWidth = Math.min(58, width * 0.16) * mix(0.5, 1, progress);
-    const glow = context.createConicGradient(top, cx, cy);
-    glow.addColorStop(0, '#9dedff');
-    glow.addColorStop(0.3, '#ff8bcc');
-    glow.addColorStop(0.63, '#ffe7a0');
-    glow.addColorStop(1, '#9dedff');
-    context.strokeStyle = glow;
-    context.beginPath();
-    context.arc(cx, cy, rippleRadius, 0, turn);
-    // Soft layers at the same radius form one feathered color wave.
-    const alpha = 0.48 * (1 - smooth(progress));
-    for (const width of [1, 0.78, 0.56, 0.34, 0.12]) {
-      context.lineWidth = rippleWidth * width;
-      context.globalAlpha = alpha * 0.22;
-      context.stroke();
-    }
+    caption.style.opacity = 1 - smooth(between(progress, 0.93, 1));
+    glow.style.opacity = 1 - smooth(between(progress, 0.76, 1));
     circle(cx, cy, dotRadius, white);
   }
 
@@ -203,7 +190,8 @@
       const textWidth = context.measureText(narrow ? 'CONNECTION' : 'BECOMES CONNECTION').width;
       context.save();
       context.beginPath();
-      context.rect(x, y - size * 1.3, (textWidth + 2) * wipe, size * 2.6);
+      const clipHeight = size * 2.6 * wipe;
+      context.rect(x, y + size * 1.3 - clipHeight, textWidth + 2, clipHeight);
       context.clip();
       if (narrow) {
         text('BECOMES', x, y - size * 0.45, size, ink, 'left', fade);
@@ -219,6 +207,7 @@
     const cx = width / 2;
     const cy = height / 2;
     caption.hidden = time >= scene.stretch;
+    glow.hidden = caption.hidden;
     if (time < scene.white) {
       paint(dark);
       if (time < scene.stretch) drawOpening(time, cx, cy);
@@ -233,6 +222,8 @@
     intro.removeAttribute('aria-busy');
     intro.toggleAttribute('data-fade-in', !reducedMotion.matches);
     canvas.hidden = true;
+    caption.hidden = true;
+    glow.hidden = true;
     trigger.hidden = true;
     links.hidden = false;
     if (focus) links.querySelector('a').focus({preventScroll: true});
@@ -266,12 +257,12 @@
   links.hidden = true;
   trigger.hidden = false;
   caption.hidden = false;
+  glow.hidden = false;
   intro.dataset.phase = 'idle';
   new ResizeObserver(resize).observe(intro);
   trigger.addEventListener('click', event => {
     if (startTime !== undefined) return;
     focusOnFinish = event.detail === 0;
-    caption.hidden = true;
     if (intro.dataset.phase === 'paused' || reducedMotion.matches) {
       showPortfolio(focusOnFinish);
       return;

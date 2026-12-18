@@ -130,7 +130,7 @@ body {
 .portfolio-intro-word {
   position: relative;
   display: inline-block;
-  width: var(--word-width, auto);
+  transform: translateX(var(--shift-word, 0px));
   margin-inline-start: 0.27em;
   text-align: left;
   vertical-align: baseline;
@@ -147,14 +147,32 @@ body {
   clip-path: inset(calc(100% - var(--wipe, 0%)) 0 0 0);
 }
 
-.portfolio-intro[data-phase="idle"] .portfolio-intro-trigger::before {
-  box-shadow:
-    -6px -3px 15px rgb(157 237 255 / 56%),
-    6px -2px 17px rgb(255 139 204 / 51%),
-    1px 7px 17px rgb(255 231 160 / 41%),
-    -12px -7px 31px 10px rgb(157 237 255 / 24%),
-    12px -5px 35px 10px rgb(255 139 204 / 22%),
-    0 12px 37px 10px rgb(255 231 160 / 18%);
+.portfolio-intro-m,
+.portfolio-intro-y {
+  display: inline-block;
+}
+
+.portfolio-intro-m {
+  transform: translateX(var(--shift-m, 0px));
+}
+
+.portfolio-intro-y {
+  transform: translateX(var(--shift-y, 0px));
+}
+
+.portfolio-intro-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(180px, 46vw, 288px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 38% 40% at 42% 43%, rgb(123 231 255 / 59%), transparent 100%),
+    radial-gradient(ellipse 41% 38% at 58% 44%, rgb(255 109 210 / 54%), transparent 100%),
+    radial-gradient(ellipse 38% 43% at 51% 60%, rgb(255 220 129 / 48%), transparent 100%);
 }
 
 .portfolio-intro-trigger::before {
@@ -167,13 +185,7 @@ body {
 
 @keyframes intro-prism-glow {
   to {
-    box-shadow:
-      -7px -4px 18px rgb(157 237 255 / 67%),
-      8px -1px 20px rgb(255 139 204 / 57%),
-      1px 8px 21px rgb(255 231 160 / 47%),
-      -14px -8px 38px 13px rgb(157 237 255 / 28%),
-      14px -5px 40px 13px rgb(255 139 204 / 25%),
-      0 14px 42px 13px rgb(255 231 160 / 22%);
+    transform: translate(-50%, -50%) scale(1.09);
   }
 }
 
@@ -220,7 +232,7 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .portfolio-intro[data-phase="idle"] .portfolio-intro-trigger::before {
+  .portfolio-intro-glow {
     animation: intro-prism-glow 2.2s ease-in-out infinite alternate;
   }
 
