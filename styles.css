@@ -269,7 +269,7 @@ body {
   }
 
   .portfolio-intro[data-fade-in] .portfolio-intro-links {
-    animation: intro-content-appear 540ms ease-out both;
+    animation: intro-content-appear 320ms ease-out both;
   }
 }
 

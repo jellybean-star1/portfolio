@@ -37,6 +37,33 @@
     white: 1.36, my: 1.40, signal: 1.76, connects: 2.43, to: 3.17, you: 3.91,
     dark: 5.10, connected: 5.58, trace: 6.28, gather: 7.60, finish: 9.40,
   };
+  const answerWipeDuration = 0.32;
+  const connectedWipeDuration = 0.44;
+  const introDuration = 12;
+  // Map elapsed seconds to scene time so transitions can run faster than reading holds.
+  const playbackTiming = [
+    [0, 0],
+    [1.32, scene.stretch],
+    [1.95, scene.scan],
+    [2.71, scene.burst],
+    [2.98, scene.white],
+    [3.52, scene.settled],
+    [4.18, scene.invert],
+    [4.54, scene.answer + answerWipeDuration],
+    [5.24, scene.exit],
+    [5.62, scene.finish],
+    [6.30, scene.finish + connection.white],
+    [6.60, scene.finish + connection.signal],
+    [7.08, scene.finish + connection.connects],
+    [7.66, scene.finish + connection.to],
+    [8.20, scene.finish + connection.you],
+    [9.08, scene.finish + connection.dark],
+    [9.45, scene.finish + connection.connected],
+    [9.84, scene.finish + connection.connected + connectedWipeDuration],
+    [10.36, scene.finish + connection.trace],
+    [11.05, scene.finish + connection.gather],
+    [introDuration, scene.finish + connection.finish],
+  ];
   const mix = (a, b, t) => a + (b - a) * t;
   const between = (time, start, end) => Math.max(0, Math.min(1, (time - start) / (end - start)));
   const smooth = t => t * t * (3 - 2 * t);
@@ -173,7 +200,7 @@
     const travel = (cx + radius + size * 4 + gap) * exit;
     const dotShift = Math.max(0, travel - gap);
     const fade = 1 - smooth(between(exit, 0.72, 1));
-    const wipe = smooth(between(time, scene.answer, scene.answer + 0.32));
+    const wipe = smooth(between(time, scene.answer, scene.answer + answerWipeDuration));
     const y = cy;
 
     context.font = `500 ${size}px ${font}`;
@@ -315,7 +342,7 @@
     const oldWidth = context.measureText('CONNECTS').width;
     const newWidth = context.measureText('CONNECTED.').width;
     const noPeriodWidth = context.measureText('CONNECTED').width;
-    const change = smooth(between(time, connection.connected, connection.connected + 0.44));
+    const change = smooth(between(time, connection.connected, connection.connected + connectedWipeDuration));
     const trace = connection.trace;
     const periodX = cx - newWidth / 2 + (newWidth + noPeriodWidth) / 2;
     const periodY = cy + size * 0.33;
@@ -446,14 +473,22 @@
   }
 
   let focusOnFinish = false;
+
+  function getSceneTime(elapsed) {
+    const index = playbackTiming.findIndex(([at]) => at > elapsed);
+    const [begin, start] = playbackTiming[index - 1];
+    const [end, finish] = playbackTiming[index];
+    return mix(start, finish, between(elapsed, begin, end));
+  }
+
   function tick(now) {
     const elapsed = Math.max(0, (now - startTime) / 1000);
-    if (elapsed >= scene.finish + connection.finish) {
+    if (elapsed >= introDuration) {
       startTime = undefined;
       showPortfolio(focusOnFinish);
       return;
     }
-    draw(elapsed);
+    draw(getSceneTime(elapsed));
     requestAnimationFrame(tick);
   }
 
