@@ -78,8 +78,8 @@
     const signal = context.measureText('SIGNAL').width;
     const thought = context.measureText('THOUGHT').width;
     const shift = (signal - thought) / 2;
-    caption.style.setProperty('--prefix-shift', `${shift * smooth(between(progress, 0.02, 0.22))}px`);
-    caption.style.setProperty('--word-shift', `${shift * smooth(between(progress, 0.23, 0.44))}px`);
+    caption.style.setProperty('--prefix-shift', `${shift * smooth(between(progress, 0.02, 0.32))}px`);
+    caption.style.setProperty('--word-shift', `${shift * smooth(between(progress, 0.12, 0.44))}px`);
     caption.style.setProperty('--wipe', `${wipe * 100}%`);
     caption.style.opacity = 1 - smooth(between(progress, 0.93, 1));
     glow.style.opacity = 1 - smooth(between(progress, 0.76, 1));
