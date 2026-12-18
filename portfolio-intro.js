@@ -23,14 +23,14 @@
     scan: 3.02,
     burst: 4.64,
     white: 5.16,
-    dot: 5.52,
-    arrival: 5.68,
-    settled: 6.27,
-    invert: 7.25,
-    answer: 7.69,
-    exit: 9.24,
-    black: 9.85,
-    finish: 10.07,
+    dot: 5.33,
+    arrival: 5.48,
+    settled: 5.94,
+    invert: 6.69,
+    answer: 6.90,
+    exit: 8.03,
+    black: 8.50,
+    finish: 8.68,
   };
   const mix = (a, b, t) => a + (b - a) * t;
   const between = (time, start, end) => Math.max(0, Math.min(1, (time - start) / (end - start)));
@@ -72,13 +72,14 @@
 
   function drawOpening(time, cx, cy) {
     const progress = between(time, 0, scene.stretch);
-    const wipe = smooth(between(progress, 0.08, 0.38));
+    const wipe = smooth(between(progress, 0.45, 0.70));
     const size = labelSize();
     context.font = `500 ${size}px ${font}`;
     const signal = context.measureText('SIGNAL').width;
     const thought = context.measureText('THOUGHT').width;
-    const shift = (signal - thought) / 2 * smooth(between(progress, 0.42, 0.66));
-    caption.style.setProperty('--caption-shift', `${shift}px`);
+    const shift = (signal - thought) / 2;
+    caption.style.setProperty('--prefix-shift', `${shift * smooth(between(progress, 0.02, 0.22))}px`);
+    caption.style.setProperty('--word-shift', `${shift * smooth(between(progress, 0.23, 0.44))}px`);
     caption.style.setProperty('--wipe', `${wipe * 100}%`);
     caption.style.opacity = 1 - smooth(between(progress, 0.93, 1));
     glow.style.opacity = 1 - smooth(between(progress, 0.76, 1));
@@ -167,7 +168,7 @@
     const travel = (cx + radius + size * 4 + gap) * exit;
     const dotShift = Math.max(0, travel - gap);
     const fade = 1 - smooth(between(exit, 0.72, 1));
-    const wipe = smooth(between(time, scene.answer, scene.answer + 0.40));
+    const wipe = smooth(between(time, scene.answer, scene.answer + 0.32));
     const y = cy;
 
     context.font = `500 ${size}px ${font}`;
