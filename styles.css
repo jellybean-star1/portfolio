@@ -117,8 +117,13 @@ body {
   outline-color: #f7f4ee;
 }
 
-.portfolio-intro[data-phase="idle"] .portfolio-intro-trigger {
-  color: #dedede;
+.portfolio-intro-caption {
+  position: absolute;
+  top: 85.3%;
+  inset-inline: 0;
+  transform: translateY(-50%);
+  color: #fff;
+  font: 500 min(46px, 8.2vw, 11dvh)/1 "Alexandria", sans-serif;
 }
 
 .portfolio-intro-trigger::before {
@@ -127,25 +132,6 @@ body {
   inset: calc(50% - 6px);
   border-radius: 50%;
   background: currentColor;
-  box-shadow:
-    -6px -3px 15px rgb(157 237 255 / 55%),
-    6px -2px 17px rgb(255 139 204 / 48%),
-    1px 7px 17px rgb(255 231 160 / 38%),
-    -12px -7px 31px 10px rgb(157 237 255 / 23%),
-    12px -5px 35px 10px rgb(255 139 204 / 21%),
-    0 12px 37px 10px rgb(255 231 160 / 18%);
-}
-
-@keyframes intro-prism-glow {
-  to {
-    box-shadow:
-      -7px -4px 18px rgb(157 237 255 / 67%),
-      8px -1px 20px rgb(255 139 204 / 57%),
-      1px 8px 21px rgb(255 231 160 / 47%),
-      -14px -8px 38px 13px rgb(157 237 255 / 28%),
-      14px -5px 40px 13px rgb(255 139 204 / 25%),
-      0 14px 42px 13px rgb(255 231 160 / 22%);
-  }
 }
 
 .portfolio-intro-links {
@@ -177,9 +163,10 @@ body {
 }
 
 .intro-link-about::before,
-.intro-project-square {
+.intro-project-dot {
   width: 6px;
   height: 6px;
+  border-radius: 50%;
   background: currentColor;
 }
 
@@ -190,10 +177,6 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .portfolio-intro-trigger::before {
-    animation: intro-prism-glow 2.2s ease-in-out infinite alternate;
-  }
-
   .portfolio-intro[data-fade-in] .portfolio-intro-title {
     animation: intro-content-appear 540ms ease-out both;
   }
