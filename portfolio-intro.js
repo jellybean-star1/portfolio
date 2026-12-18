@@ -22,7 +22,6 @@
     scan: 2.20,
     burst: 3.82,
     white: 4.19,
-    dot: 4.52,
     arrival: 4.65,
     settled: 5.21,
     invert: 5.76,
@@ -73,39 +72,31 @@
     const progress = between(time, 0, scene.stretch);
     const wipe = smooth(between(progress, 0, 0.80));
     const size = labelSize();
-    const y = height * 0.853;
-    const alpha = 1 - smooth(between(progress, 0.84, 1));
-    const ringExtent = Math.min(72, width * 0.18);
-    context.strokeStyle = white;
-    context.lineWidth = 1;
-    context.globalAlpha = smooth(between(progress, 0, 0.18)) * (1 - smooth(between(progress, 0.68, 1)));
+    context.font = `500 ${size}px ${font}`;
+    const signal = context.measureText('SIGNAL').width;
+    const thought = context.measureText('THOUGHT').width;
+    caption.style.setProperty('--word-width', `${mix(signal, thought, wipe)}px`);
+    caption.style.setProperty('--wipe', `${wipe * 100}%`);
+    caption.style.opacity = 1 - smooth(between(progress, 0.84, 1));
 
-    for (const fraction of [0.46, 1]) {
-      context.beginPath();
-      context.arc(cx, cy, dotRadius + ringExtent * fraction * easeOut(progress), 0, turn);
+    const rippleRadius = mix(dotRadius, Math.min(width, height) * 0.42, easeOut(progress));
+    const rippleWidth = Math.min(58, width * 0.16) * mix(0.5, 1, progress);
+    const glow = context.createConicGradient(top, cx, cy);
+    glow.addColorStop(0, '#9dedff');
+    glow.addColorStop(0.3, '#ff8bcc');
+    glow.addColorStop(0.63, '#ffe7a0');
+    glow.addColorStop(1, '#9dedff');
+    context.strokeStyle = glow;
+    context.beginPath();
+    context.arc(cx, cy, rippleRadius, 0, turn);
+    // Soft layers at the same radius form one feathered color wave.
+    const alpha = 0.48 * (1 - smooth(progress));
+    for (const width of [1, 0.78, 0.56, 0.34, 0.12]) {
+      context.lineWidth = rippleWidth * width;
+      context.globalAlpha = alpha * 0.22;
       context.stroke();
     }
     circle(cx, cy, dotRadius, white);
-
-    context.font = `500 ${size}px ${font}`;
-    const prefix = context.measureText('MY ').width;
-    const signal = context.measureText('SIGNAL').width;
-    const thought = context.measureText('THOUGHT').width;
-    const x = cx - (prefix + mix(signal, thought, wipe)) / 2;
-    text('MY', x, y, size, white, 'left', alpha);
-
-    const top = y - size * 0.66;
-    const boxHeight = size * 1.32;
-    const edge = top + boxHeight * (1 - wipe);
-    for (const [word, clipTop, clipHeight] of [['SIGNAL', top, edge - top], ['THOUGHT', edge, top + boxHeight - edge]]) {
-      if (clipHeight <= 0) continue;
-      context.save();
-      context.beginPath();
-      context.rect(x + prefix, clipTop, Math.max(signal, thought) + 2, clipHeight);
-      context.clip();
-      text(word, x + prefix, y, size, white, 'left', alpha);
-      context.restore();
-    }
   }
 
   function drawLoader(time, cx, cy) {
@@ -148,10 +139,10 @@
       const spread = expanding ** 1.25;
       reach = mix(radius, edge * 1.32, spread);
       thickness = mix(thickness, edge * 0.92, spread);
-      angles = Array.from({length: 4}, (_, i) => i * Math.PI / 4 + expanding * 0.14);
+      angles = Array.from({length: 4}, (_, i) => i * Math.PI / 4 + easeOut(expanding) * Math.PI / 22);
     }
 
-    context.lineCap = 'round';
+    context.lineCap = time >= scene.burst ? 'butt' : 'round';
     context.lineWidth = thickness;
     const scanning = between(time, scene.scan, scene.burst) * 2;
     const burstWhite = smooth(between(time, scene.burst - 0.08, scene.burst));
@@ -178,7 +169,7 @@
     const light = time < scene.invert;
     const ink = light ? dark : white;
     paint(light ? white : dark);
-    if (time < scene.dot) return;
+    if (time < scene.arrival) return;
 
     const narrow = width <= 600;
     const radius = Math.min(6, width * 0.018);
@@ -189,39 +180,45 @@
     const travel = (cx + radius + size * 4 + gap) * exit;
     const dotShift = Math.max(0, travel - gap);
     const fade = 1 - smooth(between(exit, 0.72, 1));
-    const suffixAlpha = smooth(between(time, scene.answer, scene.answer + 0.34));
+    const wipe = smooth(between(time, scene.answer, scene.answer + 0.40));
     const y = cy;
 
     context.font = `500 ${size}px ${font}`;
     context.textAlign = 'right';
     const actionEdge = cx - radius - gap - context.measureText('ACTION').actualBoundingBoxRight;
-    const actionX = mix(-size, actionEdge, arrival) + travel;
-    const dotX = cx + dotShift;
+    const entrance = mix(-cx - radius, 0, arrival);
+    const actionX = actionEdge + entrance + travel;
+    const dotX = cx + entrance + dotShift;
     context.globalAlpha = 1;
     if (fade > 0) circle(dotX, cy, radius * fade, ink);
 
-    if (time >= scene.arrival) {
-      if (light) {
-        if (narrow) {
-          text('THOUGHT BECOMES', actionX, y - size * 0.95, size, ink, 'right');
-        } else {
-          const actionWidth = context.measureText(' ACTION').width;
-          text('THOUGHT BECOMES', actionX - actionWidth, y, size, ink, 'right');
-        }
-      }
-      text('ACTION', actionX, y, size, ink, 'right', fade);
+    if (light) {
+      const actionWidth = narrow ? 0 : context.measureText(' ACTION').width;
+      text('THOUGHT BECOMES', actionX - actionWidth, y - (narrow ? size * 0.95 : 0), size, ink, 'right');
     }
-    if (narrow) {
-      text('BECOMES', dotX + radius + gap, y - size * 0.45, size, ink, 'left', suffixAlpha * fade);
-      text('CONNECTION', dotX + radius + gap, y + size * 0.65, size, ink, 'left', suffixAlpha * fade);
-    } else {
-      text('BECOMES CONNECTION', dotX + radius + gap, y, size, ink, 'left', suffixAlpha * fade);
+    text('ACTION', actionX, y, size, ink, 'right', fade);
+
+    if (wipe > 0 && fade > 0) {
+      const x = dotX + radius + gap;
+      const textWidth = context.measureText(narrow ? 'CONNECTION' : 'BECOMES CONNECTION').width;
+      context.save();
+      context.beginPath();
+      context.rect(x, y - size * 1.3, (textWidth + 2) * wipe, size * 2.6);
+      context.clip();
+      if (narrow) {
+        text('BECOMES', x, y - size * 0.45, size, ink, 'left', fade);
+        text('CONNECTION', x, y + size * 0.65, size, ink, 'left', fade);
+      } else {
+        text('BECOMES CONNECTION', x, y, size, ink, 'left', fade);
+      }
+      context.restore();
     }
   }
 
   function draw(time) {
     const cx = width / 2;
     const cy = height / 2;
+    caption.hidden = time >= scene.stretch;
     if (time < scene.white) {
       paint(dark);
       if (time < scene.stretch) drawOpening(time, cx, cy);
