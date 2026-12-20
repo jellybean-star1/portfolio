@@ -250,7 +250,7 @@
     context.restore();
   }
 
-  function wipeWords(previous, next, x, y, size, color, progress, downward, alpha = 1) {
+  function wipeWords(previous, next, x, y, size, color, progress, downward, alpha = 1, align = 'left') {
     const band = size * 1.32;
     const top = y - band / 2;
     const filled = band * progress;
@@ -264,7 +264,7 @@
       context.beginPath();
       context.rect(0, yStart, width, amount);
       context.clip();
-      text(word, x, y, size, color, 'left', alpha);
+      text(word, x, y, size, color, align, alpha);
       context.restore();
     }
   }
@@ -291,49 +291,40 @@
     }
     if (time < connection.dark) {
       paint(white);
-      drawConnectionWords(time, cx, size);
+      drawConnectionWords(time, cx, cy, size);
       return;
     }
     paint(connectedDark);
     drawConnected(time, cx, cy, size);
   }
 
-  function connectionX(time, cx) {
-    const start = connection.connects;
-    const entering = easeOut(between(time, start, start + 0.50));
-    const drift = between(time, start, connection.dark);
-    const resting = cx + width * mix(0.06, 0, drift);
-    return mix(width * 1.22, resting, entering);
-  }
-
-  function drawConnectionWords(time, cx, size) {
+  function drawConnectionWords(time, cx, cy, size) {
     const leaving = smooth(between(time, 4.55, connection.dark));
     const alpha = 1 - leaving;
-    const drifting = (start, distance) => distance * between(time, start, connection.dark);
+    const rowSpacing = height * 0.157;
     const enter = (start, from, to) => mix(from, to, easeOut(between(time, start, start + 0.5)));
-    const myY = enter(connection.my, -size, height * 0.188) + drifting(connection.my, size * 0.20) + height * 0.75 * leaving;
-    const signalX = enter(connection.signal, -size * 5.5, cx - size * 3.12) + drifting(connection.signal, size * 0.35) + width * 0.55 * leaving;
-    const toX = enter(connection.to, -size * 1.5, cx - size * 0.86) + drifting(connection.to, size * 0.24) + width * 0.55 * leaving;
-    const youY = height * 0.816 + drifting(connection.you, size * 0.19) + height * 0.32 * leaving;
+    const myY = enter(connection.my, -size, cy - 2 * rowSpacing) + height * 0.75 * leaving;
+    const signalX = enter(connection.signal, -size * 5.5, cx) + width * 0.55 * leaving;
+    const toX = enter(connection.to, -size * 1.5, cx) + width * 0.55 * leaving;
+    const youY = cy + 2 * rowSpacing + height * 0.32 * leaving;
 
-    if (time >= connection.my) text('MY', cx + size * 0.5, myY, size, connectedDark, 'center', alpha);
+    if (time >= connection.my) text('MY', cx, myY, size, connectedDark, 'center', alpha);
     if (time >= connection.signal) {
       const [old, next, start] = time < connection.to
         ? ['SIGNAL', 'THOUGHT', connection.connects]
         : time < connection.you
           ? ['THOUGHT', 'ACTION', connection.to]
           : ['ACTION', 'SIGNAL', connection.you];
-      wipeWords(old, next, signalX, height * 0.335, size, connectedDark,
-        smooth(between(time, start, start + 0.39)), true, alpha);
+      wipeWords(old, next, signalX, cy - rowSpacing, size, connectedDark,
+        smooth(between(time, start, start + 0.39)), true, alpha, 'center');
     }
     if (time >= connection.connects) {
-      text('CONNECTS', connectionX(time, cx), height / 2, size, connectedDark, 'center');
+      text('CONNECTS', enter(connection.connects, width * 1.22, cx), cy, size, connectedDark, 'center');
     }
-    if (time >= connection.to) text('TO', toX, height * 0.65, size, connectedDark, 'left', alpha);
+    if (time >= connection.to) text('TO', toX, cy + rowSpacing, size, connectedDark, 'center', alpha);
     if (time >= connection.you) {
-      context.font = `500 ${size}px ${font}`;
-      wipeWords('', 'YOU', cx - size * 0.70 - context.measureText('YOU').width / 2,
-        youY, size, connectedDark, smooth(between(time, connection.you, connection.you + 0.42)), true, alpha);
+      wipeWords('', 'YOU', cx, youY, size, connectedDark,
+        smooth(between(time, connection.you, connection.you + 0.42)), true, alpha, 'center');
     }
   }
 
