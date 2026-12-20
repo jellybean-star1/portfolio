@@ -76,9 +76,6 @@
   let width = 0;
   let height = 0;
   let startTime;
-  let menuLayout;
-  let menuStartedAt;
-  let menuFrame;
 
   function paint(color) {
     context.globalAlpha = 1;
@@ -340,7 +337,7 @@
   }
 
   function getMenuLayout(cx, cy) {
-    const scale = Math.min(width / 870, height / 900);
+    const scale = Math.min(width / 820, height / 900);
     const circles = [[-221, -167, 171], [99, -83, 271], [-40, 143, 260]];
     const labels = [[-285, -190], [196, -172], [52, 44], [-96, 232]];
     return {
@@ -447,101 +444,17 @@
     context.fill();
   }
 
-  const outlineSteps = 120;
-
-  function outlineRadius(ring, angle) {
-    const relative = angle - ring.phase;
-    return ring.r * (1 + ring.shape * (0.05 * Math.cos(relative * 2) + 0.013 * Math.cos(relative * 4 + 0.82)));
-  }
-
-  function outlinePoint(ring, angle) {
-    const radius = outlineRadius(ring, angle);
-    return [ring.x + Math.cos(angle) * radius, ring.y + Math.sin(angle) * radius];
-  }
-
-  function outlineTangent(ring, angle) {
-    const before = outlinePoint(ring, angle - 0.001);
-    const after = outlinePoint(ring, angle + 0.001);
-    return Math.atan2(after[1] - before[1], after[0] - before[0]);
-  }
-
-  function joinOutlines(a, b, reach) {
-    const isInside = angle => {
-      const [x, y] = outlinePoint(a, angle);
-      const dx = x - b.x;
-      const dy = y - b.y;
-      return Math.hypot(dx, dy) <= outlineRadius(b, Math.atan2(dy, dx));
-    };
-    let previous = 0;
-    let inside = isInside(previous);
-    for (let step = 1; step <= outlineSteps; step++) {
-      const angle = turn * step / outlineSteps;
-      const nextInside = isInside(angle);
-      if (inside !== nextInside) {
-        let start = previous;
-        let end = angle;
-        for (let i = 0; i < 10; i++) {
-          const middle = (start + end) / 2;
-          if (isInside(middle) === inside) start = middle;
-          else end = middle;
-        }
-        const crossing = (start + end) / 2;
-        const [x, y] = outlinePoint(a, crossing);
-        const angleB = Math.atan2(y - b.y, x - b.x);
-        drawLiquidJoin(x, y, outlineTangent(a, crossing), outlineTangent(b, angleB), reach);
-      }
-      previous = angle;
-      inside = nextInside;
-    }
-  }
-
-  function positionMenu() {
-    menuLayout = getMenuLayout(width / 2, height / 2);
+  function drawMenu() {
+    paint(connectedDark);
+    const menu = getMenuLayout(width / 2, height / 2);
+    drawCircleNetwork(menu.circles.map(circle => ({...circle, progress: 1, start: 0})),
+      Math.max(1.5, 4 * menu.scale), menu.scale);
     for (const [index, link] of [...links.children].entries()) {
-      const [x, y] = menuLayout.labels[index];
+      const [x, y] = menu.labels[index];
       link.style.setProperty('--link-x', `${x}px`);
       link.style.setProperty('--link-y', `${y}px`);
     }
-    links.style.setProperty('--link-size', `${Math.max(14, 36 * menuLayout.scale)}px`);
-  }
-
-  function drawMenu(now) {
-    paint(connectedDark);
-    const periods = [18000, -21000, 24000];
-    const elapsed = (now - menuStartedAt) * (reducedMotion.matches ? 0.55 : 1);
-    const rings = menuLayout.circles.map((circle, index) => {
-      const phase = index * (turn / 3) + elapsed / periods[index] * turn;
-      return {...circle, phase, shape: smooth(between(elapsed, 0, 520))};
-    });
-    context.strokeStyle = white;
-    context.lineWidth = Math.max(1.5, 4 * menuLayout.scale);
-    context.lineJoin = 'round';
-    for (const ring of rings) {
-      context.beginPath();
-      context.moveTo(...outlinePoint(ring, 0));
-      for (let step = 1; step < outlineSteps; step++) {
-        context.lineTo(...outlinePoint(ring, turn * step / outlineSteps));
-      }
-      context.closePath();
-      context.stroke();
-    }
-    for (let i = 0; i < rings.length - 1; i++) {
-      for (let j = i + 1; j < rings.length; j++) {
-        joinOutlines(rings[i], rings[j], Math.max(5, 27 * menuLayout.scale));
-      }
-    }
-  }
-
-  function animateMenu(now) {
-    drawMenu(now);
-    menuFrame = requestAnimationFrame(animateMenu);
-  }
-
-  function syncMenuMotion() {
-    cancelAnimationFrame(menuFrame);
-    const now = performance.now();
-    drawMenu(now);
-    menuFrame = requestAnimationFrame(animateMenu);
+    links.style.setProperty('--link-size', `${Math.max(14, 36 * menu.scale)}px`);
   }
 
   function draw(time) {
@@ -565,9 +478,7 @@
     intro.removeAttribute('aria-busy');
     intro.toggleAttribute('data-fade-in', animateLinks && !reducedMotion.matches);
     canvas.hidden = false;
-    positionMenu();
-    menuStartedAt = performance.now();
-    syncMenuMotion();
+    drawMenu();
     caption.hidden = true;
     glow.hidden = true;
     trigger.hidden = true;
@@ -602,10 +513,7 @@
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    if (intro.dataset.phase === 'complete') {
-      positionMenu();
-      drawMenu(performance.now());
-    }
+    if (intro.dataset.phase === 'complete') drawMenu();
   }
 
   function hasVisited() {
@@ -647,7 +555,6 @@
   }
 
   function showOpening(focus = false) {
-    cancelAnimationFrame(menuFrame);
     intro.dataset.phase = 'idle';
     intro.removeAttribute('data-fade-in');
     links.hidden = true;
@@ -662,9 +569,6 @@
   }
 
   new ResizeObserver(resize).observe(intro);
-  reducedMotion.addEventListener('change', () => {
-    if (intro.dataset.phase === 'complete') syncMenuMotion();
-  });
   trigger.addEventListener('click', startIntro);
   replay.addEventListener('click', event => showOpening(event.detail === 0));
 
