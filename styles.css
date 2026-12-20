@@ -224,6 +224,30 @@ body {
   pointer-events: none;
 }
 
+.portfolio-intro[data-phase="complete"] {
+  background: #141414;
+  --menu-rotation-duration: 96s;
+}
+
+.portfolio-intro-replay {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 38%);
+  border-radius: 999px;
+  background: #141414;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.portfolio-intro-replay:hover {
+  border-color: #fff;
+}
+
 .intro-link {
   position: absolute;
   top: var(--link-y, 68%);
@@ -255,6 +279,18 @@ body {
   }
 }
 
+@keyframes intro-menu-rotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes intro-menu-label-rotate {
+  to {
+    transform: translate(-50%, -50%) rotate(-1turn);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .portfolio-intro-glow {
     animation: intro-prism-glow 2.2s ease-in-out infinite alternate;
@@ -268,8 +304,17 @@ body {
     animation: intro-prism-ripple 720ms cubic-bezier(0.16, 0.52, 0.32, 1);
   }
 
+  .portfolio-intro[data-phase="complete"] :is(.portfolio-intro-canvas, .portfolio-intro-links) {
+    animation: intro-menu-rotate var(--menu-rotation-duration) linear infinite;
+  }
+
+  .portfolio-intro[data-phase="complete"] .intro-link {
+    animation: intro-menu-label-rotate var(--menu-rotation-duration) linear infinite;
+  }
+
   .portfolio-intro[data-fade-in] .portfolio-intro-links {
-    animation: intro-content-appear 320ms ease-out both;
+    animation: intro-menu-rotate var(--menu-rotation-duration) linear infinite,
+      intro-content-appear 320ms ease-out both;
   }
 }
 

@@ -8,7 +8,9 @@
   const caption = intro.querySelector('.portfolio-intro-caption');
   const glow = intro.querySelector('.portfolio-intro-glow');
   const links = intro.querySelector('.portfolio-intro-links');
+  const replay = intro.querySelector('.portfolio-intro-replay');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const visitedKey = 'portfolio-intro-visited';
   const dark = '#161616';
   const connectedDark = '#141414';
   const white = '#fff';
@@ -326,7 +328,7 @@
   }
 
   function getMenuLayout(cx, cy) {
-    const scale = Math.min(width / 820, height / 900);
+    const scale = Math.min(width / 870, height / 900);
     const circles = [[-221, -167, 171], [99, -83, 271], [-40, 143, 260]];
     const labels = [[-285, -190], [196, -172], [52, 44], [-96, 232]];
     return {
@@ -459,16 +461,17 @@
     }
   }
 
-  function showPortfolio(focus) {
+  function showPortfolio(focus, animateLinks = true) {
     intro.dataset.phase = 'complete';
     intro.removeAttribute('aria-busy');
-    intro.toggleAttribute('data-fade-in', !reducedMotion.matches);
+    intro.toggleAttribute('data-fade-in', animateLinks && !reducedMotion.matches);
     canvas.hidden = false;
     drawMenu();
     caption.hidden = true;
     glow.hidden = true;
     trigger.hidden = true;
     links.hidden = false;
+    replay.hidden = false;
     if (focus) links.querySelector('a').focus({preventScroll: true});
   }
 
@@ -501,27 +504,58 @@
     if (intro.dataset.phase === 'complete') drawMenu();
   }
 
-  links.hidden = true;
-  trigger.hidden = false;
-  caption.hidden = false;
-  glow.hidden = false;
-  intro.dataset.phase = 'idle';
-  new ResizeObserver(resize).observe(intro);
-  trigger.addEventListener('click', event => {
+  function hasVisited() {
+    try {
+      return sessionStorage.getItem(visitedKey) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function rememberVisit() {
+    try {
+      sessionStorage.setItem(visitedKey, '1');
+    } catch {
+      // The INTRO link and reload still work when session storage is unavailable.
+    }
+  }
+
+  function startIntro(event) {
     if (startTime !== undefined) return;
+    rememberVisit();
     focusOnFinish = event.detail === 0;
-    if (reducedMotion.matches) {
+    if (reducedMotion.matches && event.currentTarget === trigger) {
       resize();
       showPortfolio(focusOnFinish);
       return;
     }
     trigger.hidden = true;
+    replay.hidden = true;
+    links.hidden = true;
     canvas.hidden = false;
     intro.dataset.phase = 'playing';
+    intro.removeAttribute('data-fade-in');
     intro.setAttribute('aria-busy', 'true');
     resize();
     startTime = performance.now();
     draw(0);
     requestAnimationFrame(tick);
-  });
+  }
+
+  new ResizeObserver(resize).observe(intro);
+  trigger.addEventListener('click', startIntro);
+  replay.addEventListener('click', startIntro);
+
+  const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+  if (location.hash === '#intro' || reload || hasVisited()) {
+    rememberVisit();
+    resize();
+    showPortfolio(false, false);
+  } else {
+    links.hidden = true;
+    trigger.hidden = false;
+    caption.hidden = false;
+    glow.hidden = false;
+    intro.dataset.phase = 'idle';
+  }
 })();
