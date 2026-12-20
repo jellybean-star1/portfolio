@@ -397,15 +397,23 @@
 
   function drawCircleNetwork(circles, weight, scale) {
     context.lineCap = 'round';
-    context.lineWidth = weight;
-    for (const {x, y, r, start, progress, stroke = white} of circles) {
+    for (const {x, y, r, start, progress, markerAngle, direction} of circles) {
       if (progress <= 0) continue;
       const tip = start + turn * progress;
-      context.strokeStyle = stroke;
+      context.lineWidth = weight;
+      context.strokeStyle = markerAngle === undefined ? white : '#c1c1c1';
       context.beginPath();
       context.arc(x, y, r, start, tip);
       context.stroke();
       if (progress < 1) circle(x + Math.cos(tip) * r, y + Math.sin(tip) * r, weight * 0.73, white);
+      if (markerAngle !== undefined) {
+        context.strokeStyle = white;
+        context.lineWidth = weight * 1.65;
+        context.beginPath();
+        context.arc(x, y, r, markerAngle - direction * 0.56, markerAngle, direction < 0);
+        context.stroke();
+        circle(x + Math.cos(markerAngle) * r, y + Math.sin(markerAngle) * r, Math.max(3, weight * 1.35), white);
+      }
     }
     for (let i = 0; i < circles.length - 1; i++) {
       for (let j = i + 1; j < circles.length; j++) drawCircleJoins(circles[i], circles[j], scale);
@@ -456,19 +464,11 @@
 
   function drawMenu(now) {
     paint(connectedDark);
-    const periods = [28000, -34000, 39000];
+    const periods = [18000, -21000, 24000];
+    const elapsed = (now - menuStartedAt) * (reducedMotion.matches ? 0.55 : 1);
     const circles = menuLayout.circles.map((circle, index) => {
-      const ring = {...circle, progress: 1, start: 0};
-      if (reducedMotion.matches) return ring;
-      const phase = index * (turn / 3) + (now - menuStartedAt) / periods[index] * turn;
-      const stroke = context.createConicGradient(phase, ring.x, ring.y);
-      stroke.addColorStop(0, '#ababab');
-      stroke.addColorStop(0.10, white);
-      stroke.addColorStop(0.15, white);
-      stroke.addColorStop(0.36, '#c5c5c5');
-      stroke.addColorStop(0.55, '#ababab');
-      stroke.addColorStop(1, '#ababab');
-      return {...ring, stroke};
+      const markerAngle = index * (turn / 3) + elapsed / periods[index] * turn;
+      return {...circle, progress: 1, start: 0, markerAngle, direction: Math.sign(periods[index])};
     });
     drawCircleNetwork(circles, Math.max(1.5, 4 * menuLayout.scale), menuLayout.scale);
   }
@@ -482,7 +482,7 @@
     cancelAnimationFrame(menuFrame);
     const now = performance.now();
     drawMenu(now);
-    if (!reducedMotion.matches) menuFrame = requestAnimationFrame(animateMenu);
+    menuFrame = requestAnimationFrame(animateMenu);
   }
 
   function draw(time) {
