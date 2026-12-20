@@ -40,6 +40,7 @@
     dark: 5.10, connected: 5.58, trace: 6.28, gather: 7.60, finish: 9.40,
   };
   const answerWipeDuration = 0.32;
+  const cameraTiltDuration = 0.30;
   const connectedWipeDuration = 0.44;
   const introDuration = 12;
   // Map elapsed seconds to scene time so transitions can run faster than reading holds.
@@ -74,6 +75,9 @@
   let width = 0;
   let height = 0;
   let startTime;
+  let menuLayout;
+  let menuStartedAt;
+  let menuFrame;
 
   function paint(color) {
     context.globalAlpha = 1;
@@ -106,7 +110,7 @@
 
   function drawOpening(time, cx, cy) {
     const progress = between(time, 0, scene.stretch);
-    const wipe = smooth(between(progress, 0.45, 0.70));
+    const roll = smooth(between(progress, 0.45, 0.70));
     const size = labelSize();
     context.font = `500 ${size}px ${font}`;
     const signal = context.measureText('SIGNAL').width;
@@ -114,7 +118,7 @@
     const shift = (signal - thought) / 2;
     caption.style.setProperty('--prefix-shift', `${shift * smooth(between(progress, 0.02, 0.32))}px`);
     caption.style.setProperty('--word-shift', `${shift * smooth(between(progress, 0.12, 0.44))}px`);
-    caption.style.setProperty('--wipe', `${wipe * 100}%`);
+    caption.style.setProperty('--word-roll', `${roll * 100}%`);
     caption.style.opacity = 1 - smooth(between(progress, 0.93, 1));
     glow.style.opacity = 1 - smooth(between(progress, 0.76, 1));
     circle(cx, cy, dotRadius, white);
@@ -187,11 +191,35 @@
   }
 
   function drawStatements(time, cx, cy) {
-    const light = time < scene.invert;
-    const ink = light ? dark : white;
-    paint(light ? white : dark);
+    const tilt = smooth(between(time, scene.invert, scene.invert + cameraTiltDuration));
+    paint(tilt === 0 ? white : dark);
     if (time < scene.dot) return;
 
+    if (tilt === 0 || tilt === 1) {
+      drawStatementContent(time, cx, cy, tilt === 0);
+      return;
+    }
+    drawStatementContent(time, cx, cy, false);
+
+    // The outgoing white plane recedes upward as the view tilts into the dark scene.
+    const bottom = height * (1 - tilt);
+    const inset = width * tilt * 0.18;
+    context.save();
+    context.beginPath();
+    context.moveTo(-inset, 0);
+    context.lineTo(width + inset, 0);
+    context.lineTo(width - inset, bottom);
+    context.lineTo(inset, bottom);
+    context.closePath();
+    context.clip();
+    paint(white);
+    context.scale(1, 1 - tilt);
+    drawStatementContent(time, cx, cy, true);
+    context.restore();
+  }
+
+  function drawStatementContent(time, cx, cy, light) {
+    const ink = light ? dark : white;
     const narrow = width <= 600;
     const axisCenter = narrow ? height / 2 : cx;
     const radius = Math.min(6, width * 0.018);
@@ -228,7 +256,7 @@
       text('ACTION', actionX, y, size, ink, 'right', fade);
     }
 
-    if (wipe > 0 && fade > 0) {
+    if (!light && wipe > 0 && fade > 0) {
       const x = dotX + radius + gap;
       const textWidth = context.measureText('BECOMES CONNECTION').width + 2;
       context.save();
@@ -391,12 +419,12 @@
   }
 
   function drawCircleNetwork(circles, weight, scale) {
-    context.strokeStyle = white;
     context.lineCap = 'round';
     context.lineWidth = weight;
-    for (const {x, y, r, start, progress} of circles) {
+    for (const {x, y, r, start, progress, stroke = white} of circles) {
       if (progress <= 0) continue;
       const tip = start + turn * progress;
+      context.strokeStyle = stroke;
       context.beginPath();
       context.arc(x, y, r, start, tip);
       context.stroke();
@@ -439,17 +467,44 @@
     }
   }
 
-  function drawMenu() {
-    paint(connectedDark);
-    const menu = getMenuLayout(width / 2, height / 2);
-    drawCircleNetwork(menu.circles.map(circle => ({...circle, progress: 1, start: 0})),
-      Math.max(1.5, 4 * menu.scale), menu.scale);
+  function positionMenu() {
+    menuLayout = getMenuLayout(width / 2, height / 2);
     for (const [index, link] of [...links.children].entries()) {
-      const [x, y] = menu.labels[index];
+      const [x, y] = menuLayout.labels[index];
       link.style.setProperty('--link-x', `${x}px`);
       link.style.setProperty('--link-y', `${y}px`);
     }
-    links.style.setProperty('--link-size', `${Math.max(14, 36 * menu.scale)}px`);
+    links.style.setProperty('--link-size', `${Math.max(14, 36 * menuLayout.scale)}px`);
+  }
+
+  function drawMenu(now) {
+    paint(connectedDark);
+    const periods = [82000, 97000, 111000];
+    const circles = menuLayout.circles.map((circle, index) => {
+      const ring = {...circle, progress: 1, start: 0};
+      if (reducedMotion.matches) return ring;
+      const phase = index * (turn / 3) + (now - menuStartedAt) / periods[index] * turn;
+      const stroke = context.createConicGradient(phase, ring.x, ring.y);
+      stroke.addColorStop(0, '#c4c4c4');
+      stroke.addColorStop(0.17, white);
+      stroke.addColorStop(0.35, '#e6e6e6');
+      stroke.addColorStop(0.64, '#c4c4c4');
+      stroke.addColorStop(1, '#c4c4c4');
+      return {...ring, stroke};
+    });
+    drawCircleNetwork(circles, Math.max(1.5, 4 * menuLayout.scale), menuLayout.scale);
+  }
+
+  function animateMenu(now) {
+    drawMenu(now);
+    menuFrame = requestAnimationFrame(animateMenu);
+  }
+
+  function syncMenuMotion() {
+    cancelAnimationFrame(menuFrame);
+    const now = performance.now();
+    drawMenu(now);
+    if (!reducedMotion.matches) menuFrame = requestAnimationFrame(animateMenu);
   }
 
   function draw(time) {
@@ -473,7 +528,9 @@
     intro.removeAttribute('aria-busy');
     intro.toggleAttribute('data-fade-in', animateLinks && !reducedMotion.matches);
     canvas.hidden = false;
-    drawMenu();
+    positionMenu();
+    menuStartedAt = performance.now();
+    syncMenuMotion();
     caption.hidden = true;
     glow.hidden = true;
     trigger.hidden = true;
@@ -508,7 +565,10 @@
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    if (intro.dataset.phase === 'complete') drawMenu();
+    if (intro.dataset.phase === 'complete') {
+      positionMenu();
+      drawMenu(performance.now());
+    }
   }
 
   function hasVisited() {
@@ -550,6 +610,7 @@
   }
 
   function showOpening(focus = false) {
+    cancelAnimationFrame(menuFrame);
     intro.dataset.phase = 'idle';
     intro.removeAttribute('data-fade-in');
     links.hidden = true;
@@ -564,6 +625,9 @@
   }
 
   new ResizeObserver(resize).observe(intro);
+  reducedMotion.addEventListener('change', () => {
+    if (intro.dataset.phase === 'complete') syncMenuMotion();
+  });
   trigger.addEventListener('click', startIntro);
   replay.addEventListener('click', event => showOpening(event.detail === 0));
 
