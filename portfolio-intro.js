@@ -397,23 +397,15 @@
 
   function drawCircleNetwork(circles, weight, scale) {
     context.lineCap = 'round';
-    for (const {x, y, r, start, progress, markerAngle, direction} of circles) {
+    context.lineWidth = weight;
+    context.strokeStyle = white;
+    for (const {x, y, r, start, progress} of circles) {
       if (progress <= 0) continue;
       const tip = start + turn * progress;
-      context.lineWidth = weight;
-      context.strokeStyle = markerAngle === undefined ? white : '#c1c1c1';
       context.beginPath();
       context.arc(x, y, r, start, tip);
       context.stroke();
       if (progress < 1) circle(x + Math.cos(tip) * r, y + Math.sin(tip) * r, weight * 0.73, white);
-      if (markerAngle !== undefined) {
-        context.strokeStyle = white;
-        context.lineWidth = weight * 1.65;
-        context.beginPath();
-        context.arc(x, y, r, markerAngle - direction * 0.56, markerAngle, direction < 0);
-        context.stroke();
-        circle(x + Math.cos(markerAngle) * r, y + Math.sin(markerAngle) * r, Math.max(3, weight * 1.35), white);
-      }
     }
     for (let i = 0; i < circles.length - 1; i++) {
       for (let j = i + 1; j < circles.length; j++) drawCircleJoins(circles[i], circles[j], scale);
@@ -439,16 +431,67 @@
       const spread = smooth(between(Math.min(reached(a, angleA), reached(b, angleB)), 0, 0.045));
       if (!spread) continue;
 
-      const tips = [angleA - Math.PI / 2, angleA + Math.PI / 2, angleB - Math.PI / 2, angleB + Math.PI / 2]
-        .map(angle => (angle + turn) % turn).sort((a, b) => a - b);
-      const reach = Math.max(5, 27 * scale) * spread;
-      const points = tips.map(angle => [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach]);
-      context.fillStyle = white;
-      context.beginPath();
-      context.moveTo(...points[0]);
-      for (const tip of [...points.slice(1), points[0]]) context.quadraticCurveTo(x, y, ...tip);
-      context.closePath();
-      context.fill();
+      drawLiquidJoin(x, y, angleA + Math.PI / 2, angleB + Math.PI / 2, Math.max(5, 27 * scale) * spread);
+    }
+  }
+
+  function drawLiquidJoin(x, y, tangentA, tangentB, reach) {
+    const tips = [tangentA, tangentA + Math.PI, tangentB, tangentB + Math.PI]
+      .map(angle => (angle + turn) % turn).sort((a, b) => a - b);
+    const points = tips.map(angle => [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach]);
+    context.fillStyle = white;
+    context.beginPath();
+    context.moveTo(...points[0]);
+    for (const tip of [...points.slice(1), points[0]]) context.quadraticCurveTo(x, y, ...tip);
+    context.closePath();
+    context.fill();
+  }
+
+  const outlineSteps = 120;
+
+  function outlineRadius(ring, angle) {
+    const relative = angle - ring.phase;
+    return ring.r * (1 + ring.shape * (0.05 * Math.cos(relative * 2) + 0.013 * Math.cos(relative * 4 + 0.82)));
+  }
+
+  function outlinePoint(ring, angle) {
+    const radius = outlineRadius(ring, angle);
+    return [ring.x + Math.cos(angle) * radius, ring.y + Math.sin(angle) * radius];
+  }
+
+  function outlineTangent(ring, angle) {
+    const before = outlinePoint(ring, angle - 0.001);
+    const after = outlinePoint(ring, angle + 0.001);
+    return Math.atan2(after[1] - before[1], after[0] - before[0]);
+  }
+
+  function joinOutlines(a, b, reach) {
+    const isInside = angle => {
+      const [x, y] = outlinePoint(a, angle);
+      const dx = x - b.x;
+      const dy = y - b.y;
+      return Math.hypot(dx, dy) <= outlineRadius(b, Math.atan2(dy, dx));
+    };
+    let previous = 0;
+    let inside = isInside(previous);
+    for (let step = 1; step <= outlineSteps; step++) {
+      const angle = turn * step / outlineSteps;
+      const nextInside = isInside(angle);
+      if (inside !== nextInside) {
+        let start = previous;
+        let end = angle;
+        for (let i = 0; i < 10; i++) {
+          const middle = (start + end) / 2;
+          if (isInside(middle) === inside) start = middle;
+          else end = middle;
+        }
+        const crossing = (start + end) / 2;
+        const [x, y] = outlinePoint(a, crossing);
+        const angleB = Math.atan2(y - b.y, x - b.x);
+        drawLiquidJoin(x, y, outlineTangent(a, crossing), outlineTangent(b, angleB), reach);
+      }
+      previous = angle;
+      inside = nextInside;
     }
   }
 
@@ -466,11 +509,27 @@
     paint(connectedDark);
     const periods = [18000, -21000, 24000];
     const elapsed = (now - menuStartedAt) * (reducedMotion.matches ? 0.55 : 1);
-    const circles = menuLayout.circles.map((circle, index) => {
-      const markerAngle = index * (turn / 3) + elapsed / periods[index] * turn;
-      return {...circle, progress: 1, start: 0, markerAngle, direction: Math.sign(periods[index])};
+    const rings = menuLayout.circles.map((circle, index) => {
+      const phase = index * (turn / 3) + elapsed / periods[index] * turn;
+      return {...circle, phase, shape: smooth(between(elapsed, 0, 520))};
     });
-    drawCircleNetwork(circles, Math.max(1.5, 4 * menuLayout.scale), menuLayout.scale);
+    context.strokeStyle = white;
+    context.lineWidth = Math.max(1.5, 4 * menuLayout.scale);
+    context.lineJoin = 'round';
+    for (const ring of rings) {
+      context.beginPath();
+      context.moveTo(...outlinePoint(ring, 0));
+      for (let step = 1; step < outlineSteps; step++) {
+        context.lineTo(...outlinePoint(ring, turn * step / outlineSteps));
+      }
+      context.closePath();
+      context.stroke();
+    }
+    for (let i = 0; i < rings.length - 1; i++) {
+      for (let j = i + 1; j < rings.length; j++) {
+        joinOutlines(rings[i], rings[j], Math.max(5, 27 * menuLayout.scale));
+      }
+    }
   }
 
   function animateMenu(now) {
