@@ -193,51 +193,58 @@
     if (time < scene.dot) return;
 
     const narrow = width <= 600;
+    const axisCenter = narrow ? height / 2 : cx;
     const radius = Math.min(6, width * 0.018);
     const gap = Math.min(27, width * 0.043);
     const size = Math.min(34, width * (narrow ? 0.048 : 0.024), height * 0.10);
     const arrival = easeOut(between(time, scene.arrival, scene.settled));
     const dotArrival = easeOut(between(time, scene.dot, scene.settled - 0.10));
     const exit = smooth(between(time, scene.exit, scene.black));
-    const travel = (cx + radius + size * 4 + gap) * exit;
+    const travel = (axisCenter + radius + size * 4 + gap) * exit;
     const dotShift = Math.max(0, travel - gap);
     const fade = 1 - smooth(between(exit, 0.72, 1));
     const wipe = smooth(between(time, scene.answer, scene.answer + answerWipeDuration));
-    const y = cy;
+    const y = narrow ? 0 : cy;
 
+    context.save();
+    if (narrow) {
+      context.translate(cx, 0);
+      context.rotate(Math.PI / 2);
+    }
     context.font = `500 ${size}px ${font}`;
     context.textAlign = 'right';
-    const actionEdge = cx - radius - gap - context.measureText('ACTION').actualBoundingBoxRight;
-    const entrance = mix(-cx - radius, 0, arrival);
+    const actionEdge = axisCenter - radius - gap - context.measureText('ACTION').actualBoundingBoxRight;
+    const entrance = mix(-axisCenter - radius, 0, arrival);
     const actionX = actionEdge + entrance + travel;
-    const dotX = mix(-radius, cx, dotArrival) + dotShift;
+    const dotX = mix(-radius, axisCenter, dotArrival) + dotShift;
     context.globalAlpha = 1;
-    if (fade > 0) circle(dotX, cy, radius * fade, ink);
+    if (fade > 0) circle(dotX, y, radius * fade, ink);
 
     if (time >= scene.arrival) {
       if (light) {
-        const actionWidth = narrow ? 0 : context.measureText(' ACTION').width;
-        text('THOUGHT BECOMES', actionX - actionWidth, y - (narrow ? size * 0.95 : 0), size, ink, 'right');
+        const actionWidth = context.measureText(' ACTION').width;
+        text('THOUGHT BECOMES', actionX - actionWidth, y, size, ink, 'right');
       }
       text('ACTION', actionX, y, size, ink, 'right', fade);
     }
 
     if (wipe > 0 && fade > 0) {
       const x = dotX + radius + gap;
-      const textWidth = context.measureText(narrow ? 'CONNECTION' : 'BECOMES CONNECTION').width;
+      const textWidth = context.measureText('BECOMES CONNECTION').width + 2;
       context.save();
       context.beginPath();
-      const clipHeight = size * 2.6 * wipe;
-      context.rect(x, y + size * 1.3 - clipHeight, textWidth + 2, clipHeight);
-      context.clip();
       if (narrow) {
-        text('BECOMES', x, y - size * 0.45, size, ink, 'left', fade);
-        text('CONNECTION', x, y + size * 0.65, size, ink, 'left', fade);
+        const clipWidth = textWidth * wipe;
+        context.rect(x + textWidth - clipWidth, y - size * 1.3, clipWidth, size * 2.6);
       } else {
-        text('BECOMES CONNECTION', x, y, size, ink, 'left', fade);
+        const clipHeight = size * 2.6 * wipe;
+        context.rect(x, y + size * 1.3 - clipHeight, textWidth, clipHeight);
       }
+      context.clip();
+      text('BECOMES CONNECTION', x, y, size, ink, 'left', fade);
       context.restore();
     }
+    context.restore();
   }
 
   function wipeWords(previous, next, x, y, size, color, progress, downward, alpha = 1) {
@@ -524,7 +531,7 @@
     if (startTime !== undefined) return;
     rememberVisit();
     focusOnFinish = event.detail === 0;
-    if (reducedMotion.matches && event.currentTarget === trigger) {
+    if (reducedMotion.matches) {
       resize();
       showPortfolio(focusOnFinish);
       return;
@@ -542,9 +549,23 @@
     requestAnimationFrame(tick);
   }
 
+  function showOpening(focus = false) {
+    intro.dataset.phase = 'idle';
+    intro.removeAttribute('data-fade-in');
+    links.hidden = true;
+    replay.hidden = true;
+    canvas.hidden = true;
+    caption.removeAttribute('style');
+    glow.removeAttribute('style');
+    caption.hidden = false;
+    glow.hidden = false;
+    trigger.hidden = false;
+    if (focus) trigger.focus({preventScroll: true});
+  }
+
   new ResizeObserver(resize).observe(intro);
   trigger.addEventListener('click', startIntro);
-  replay.addEventListener('click', startIntro);
+  replay.addEventListener('click', event => showOpening(event.detail === 0));
 
   const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
   if (location.hash === '#intro' || reload || hasVisited()) {
@@ -552,10 +573,6 @@
     resize();
     showPortfolio(false, false);
   } else {
-    links.hidden = true;
-    trigger.hidden = false;
-    caption.hidden = false;
-    glow.hidden = false;
-    intro.dataset.phase = 'idle';
+    showOpening();
   }
 })();
