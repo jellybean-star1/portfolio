@@ -232,18 +232,19 @@
 
     if (!light && wipe > 0 && fade > 0) {
       const x = dotX + radius + gap;
-      const textWidth = context.measureText('BECOMES CONNECTION').width + 2;
       context.save();
+      context.textAlign = 'left';
+      context.textBaseline = 'middle';
+      const phrase = 'BECOMES CONNECTION';
+      const metrics = context.measureText(phrase);
+      // On the rotated canvas, decreasing local y sweeps from screen left to right.
+      const top = y - (narrow ? metrics.actualBoundingBoxAscent + 1 : size * 1.3);
+      const bottom = y + (narrow ? metrics.actualBoundingBoxDescent + 1 : size * 1.3);
+      const clipHeight = (bottom - top) * wipe;
       context.beginPath();
-      if (narrow) {
-        const clipWidth = textWidth * wipe;
-        context.rect(x + textWidth - clipWidth, y - size * 1.3, clipWidth, size * 2.6);
-      } else {
-        const clipHeight = size * 2.6 * wipe;
-        context.rect(x, y + size * 1.3 - clipHeight, textWidth, clipHeight);
-      }
+      context.rect(x, bottom - clipHeight, metrics.width + 2, clipHeight);
       context.clip();
-      text('BECOMES CONNECTION', x, y, size, ink, 'left', fade);
+      text(phrase, x, y, size, ink, 'left', fade);
       context.restore();
     }
     context.restore();
