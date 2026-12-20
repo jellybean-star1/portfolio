@@ -41,10 +41,12 @@
   };
   const answerWipeDuration = 0.32;
   const connectedWipeDuration = 0.44;
+  const openingRollEnd = 0.70;
   const introDuration = 12;
   // Map elapsed seconds to scene time so transitions can run faster than reading holds.
   const playbackTiming = [
     [0, 0],
+    [0.92, scene.stretch * openingRollEnd],
     [1.52, scene.stretch],
     [2.07, scene.scan],
     [2.71, scene.burst],
@@ -109,7 +111,7 @@
 
   function drawOpening(time, cx, cy) {
     const progress = between(time, 0, scene.stretch);
-    const roll = smooth(between(progress, 0.45, 0.70));
+    const roll = smooth(between(progress, 0.45, openingRollEnd));
     const size = labelSize();
     context.font = `500 ${size}px ${font}`;
     const signal = context.measureText('SIGNAL').width;
