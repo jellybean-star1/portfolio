@@ -337,11 +337,21 @@ body {
 
 .about-page {
   display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
   align-content: center;
-  justify-items: center;
+  align-items: start;
+  gap: clamp(28px, 6vw, 80px);
+  width: min(100%, 1080px);
   min-height: calc(100dvh - 69px);
+  margin-inline: auto;
   padding: 40px 20px;
-  text-align: center;
+  text-align: left;
+}
+
+.about-photo {
+  aspect-ratio: 1;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
 }
 
 .about-page h1 {
@@ -349,14 +359,12 @@ body {
   font-size: 24px;
 }
 
-.about-page > p {
+.about-copy > p {
   font-size: 15px;
   color: var(--text-sub);
-  max-width: 480px;
-  margin: 0 auto;
 }
 
-.about-page > p + p {
+.about-copy > p + p {
   margin-top: 12px;
 }
 
@@ -573,6 +581,7 @@ body {
 
 /* 1. 600px 이하 좁은 폭 배치 전환 규칙 */
 @media (max-width: 600px) {
+  .about-page,
   .character-browser {
     grid-template-columns: minmax(0, 1fr);
   }
