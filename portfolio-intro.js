@@ -40,14 +40,13 @@
     dark: 5.10, connected: 5.58, trace: 6.28, gather: 7.60, finish: 9.40,
   };
   const answerWipeDuration = 0.32;
-  const cameraTiltDuration = 0.30;
   const connectedWipeDuration = 0.44;
   const introDuration = 12;
   // Map elapsed seconds to scene time so transitions can run faster than reading holds.
   const playbackTiming = [
     [0, 0],
-    [1.32, scene.stretch],
-    [1.95, scene.scan],
+    [1.52, scene.stretch],
+    [2.07, scene.scan],
     [2.71, scene.burst],
     [2.98, scene.white],
     [3.52, scene.settled],
@@ -191,34 +190,10 @@
   }
 
   function drawStatements(time, cx, cy) {
-    const tilt = smooth(between(time, scene.invert, scene.invert + cameraTiltDuration));
-    paint(tilt === 0 ? white : dark);
+    const light = time < scene.invert;
+    paint(light ? white : dark);
     if (time < scene.dot) return;
 
-    if (tilt === 0 || tilt === 1) {
-      drawStatementContent(time, cx, cy, tilt === 0);
-      return;
-    }
-    drawStatementContent(time, cx, cy, false);
-
-    // The outgoing white plane recedes upward as the view tilts into the dark scene.
-    const bottom = height * (1 - tilt);
-    const inset = width * tilt * 0.18;
-    context.save();
-    context.beginPath();
-    context.moveTo(-inset, 0);
-    context.lineTo(width + inset, 0);
-    context.lineTo(width - inset, bottom);
-    context.lineTo(inset, bottom);
-    context.closePath();
-    context.clip();
-    paint(white);
-    context.scale(1, 1 - tilt);
-    drawStatementContent(time, cx, cy, true);
-    context.restore();
-  }
-
-  function drawStatementContent(time, cx, cy, light) {
     const ink = light ? dark : white;
     const narrow = width <= 600;
     const axisCenter = narrow ? height / 2 : cx;
@@ -479,17 +454,18 @@
 
   function drawMenu(now) {
     paint(connectedDark);
-    const periods = [82000, 97000, 111000];
+    const periods = [28000, -34000, 39000];
     const circles = menuLayout.circles.map((circle, index) => {
       const ring = {...circle, progress: 1, start: 0};
       if (reducedMotion.matches) return ring;
       const phase = index * (turn / 3) + (now - menuStartedAt) / periods[index] * turn;
       const stroke = context.createConicGradient(phase, ring.x, ring.y);
-      stroke.addColorStop(0, '#c4c4c4');
-      stroke.addColorStop(0.17, white);
-      stroke.addColorStop(0.35, '#e6e6e6');
-      stroke.addColorStop(0.64, '#c4c4c4');
-      stroke.addColorStop(1, '#c4c4c4');
+      stroke.addColorStop(0, '#ababab');
+      stroke.addColorStop(0.10, white);
+      stroke.addColorStop(0.15, white);
+      stroke.addColorStop(0.36, '#c5c5c5');
+      stroke.addColorStop(0.55, '#ababab');
+      stroke.addColorStop(1, '#ababab');
       return {...ring, stroke};
     });
     drawCircleNetwork(circles, Math.max(1.5, 4 * menuLayout.scale), menuLayout.scale);

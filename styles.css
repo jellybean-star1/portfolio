@@ -281,7 +281,7 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   .portfolio-intro-glow {
-    animation: intro-prism-glow 2.2s ease-in-out infinite alternate;
+    animation: intro-prism-glow 1.65s ease-in-out infinite alternate;
   }
 
   .portfolio-intro[data-phase="playing"] .portfolio-intro-glow::before {
