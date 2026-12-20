@@ -299,14 +299,14 @@
   }
 
   function drawConnectionWords(time, cx, cy, size) {
-    const leaving = smooth(between(time, 4.55, connection.dark));
-    const alpha = 1 - leaving;
+    const drift = between(time, connection.you + 0.51, connection.dark) ** 1.35;
+    const alpha = 1 - smooth(between(time, 4.55, connection.dark));
     const rowSpacing = height * 0.157;
     const enter = (start, from, to) => mix(from, to, easeOut(between(time, start, start + 0.5)));
-    const myY = enter(connection.my, -size, cy - 2 * rowSpacing) + height * 0.75 * leaving;
-    const signalX = enter(connection.signal, -size * 5.5, cx) + width * 0.55 * leaving;
-    const toX = enter(connection.to, -size * 1.5, cx) + width * 0.55 * leaving;
-    const youY = cy + 2 * rowSpacing + height * 0.32 * leaving;
+    const myY = enter(connection.my, -size, cy - 2 * rowSpacing) + size * 0.62 * drift;
+    const signalX = enter(connection.signal, -size * 5.5, cx) + size * 0.82 * drift;
+    const toX = enter(connection.to, -size * 1.5, cx) + size * 0.67 * drift;
+    const youY = cy + 2 * rowSpacing + size * 0.56 * drift;
 
     if (time >= connection.my) text('MY', cx, myY, size, connectedDark, 'center', alpha);
     if (time >= connection.signal) {
